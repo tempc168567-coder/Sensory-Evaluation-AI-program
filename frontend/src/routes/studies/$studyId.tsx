@@ -238,8 +238,10 @@ function QuestionsSection({
                 <optgroup label="Consumer">
                   <option value="hedonic_9pt">hedonic_9pt</option>
                   <option value="cata">cata</option>
+                  <option value="rata">rata</option>
                   <option value="jar">jar</option>
                   <option value="category">category</option>
+                  <option value="rank">rank</option>
                   <option value="free_text">free_text</option>
                 </optgroup>
                 <optgroup label="Discrimination">
@@ -382,7 +384,7 @@ function QuestionRow({
         <span style={s.typeTag}>{question.type}</span>
         {isDraft && (
           <>
-            {(question.type === "line_scale" || DISC_CONFIG_TYPES.has(question.type)) && (
+            {(question.type === "line_scale" || question.type === "rata" || DISC_CONFIG_TYPES.has(question.type)) && (
               <button
                 onClick={() => setShowConfig((v) => !v)}
                 style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
@@ -421,6 +423,15 @@ function QuestionRow({
       )}
       {showConfig && DISC_CONFIG_TYPES.has(question.type) && (
         <DiscriminationConfigEditor
+          question={question}
+          studyId={studyId}
+          versionNo={versionNo}
+          onSaved={() => { onUpdated(); setShowConfig(false); }}
+          onCancel={() => setShowConfig(false)}
+        />
+      )}
+      {showConfig && question.type === "rata" && (
+        <RataConfigEditor
           question={question}
           studyId={studyId}
           versionNo={versionNo}
@@ -846,6 +857,84 @@ function DiscriminationConfigEditor({
       {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.3rem 0" }}>{error}</p>}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={handleSave} disabled={saving || !!validationError} style={{ ...sInline.btnPrimary, opacity: validationError ? 0.5 : 1 }}>
+          {saving ? "Saving…" : "Save config"}
+        </button>
+        <button onClick={onCancel} style={sInline.btnGhost}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// ── RATA config editor ────────────────────────────────────────────────────────
+
+function RataConfigEditor({
+  question,
+  studyId,
+  versionNo,
+  onSaved,
+  onCancel,
+}: {
+  question: QuestionPublic;
+  studyId: string;
+  versionNo: number;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const cfg = question.config as { intensity_levels?: number; randomize?: boolean };
+  const [intensityLevels, setIntensityLevels] = useState(cfg.intensity_levels ?? 5);
+  const [randomize, setRandomize] = useState(cfg.randomize ?? true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSave() {
+    if (intensityLevels < 2 || intensityLevels > 10) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await questionsApi.patch(studyId, versionNo, question.id, {
+        config: { intensity_levels: intensityLevels, randomize },
+      });
+      onSaved();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Save failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div style={{ padding: "0.75rem 1rem", background: "#fefce8", borderBottom: "1px solid #fde68a" }}>
+      <p style={{ margin: "0 0 0.75rem", fontSize: "0.78rem", fontWeight: 700, color: "#b45309" }}>
+        RATA Config
+      </p>
+      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" as const, alignItems: "flex-end", marginBottom: "0.75rem" }}>
+        <label style={sInline.label}>
+          Intensity levels (2–10)
+          <input
+            type="number"
+            min={2}
+            max={10}
+            value={intensityLevels}
+            onChange={(e) => setIntensityLevels(parseInt(e.target.value, 10) || 5)}
+            style={{ ...sInline.input, width: 70 }}
+          />
+        </label>
+        <label style={{ ...sInline.label, flexDirection: "row" as const, alignItems: "center", gap: 6, cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={randomize}
+            onChange={(e) => setRandomize(e.target.checked)}
+          />
+          Randomize option order
+        </label>
+      </div>
+      {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.3rem 0" }}>{error}</p>}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button
+          onClick={handleSave}
+          disabled={saving || intensityLevels < 2 || intensityLevels > 10}
+          style={{ ...sInline.btnPrimary, opacity: intensityLevels < 2 || intensityLevels > 10 ? 0.5 : 1 }}
+        >
           {saving ? "Saving…" : "Save config"}
         </button>
         <button onClick={onCancel} style={sInline.btnGhost}>Cancel</button>

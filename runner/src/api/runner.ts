@@ -55,6 +55,7 @@ export interface ResponseValue {
   text_value?: string | null;
   numeric_value?: number | null;
   bool_value?: boolean | null;
+  json_value?: Record<string, unknown> | null;
   attribute_id?: string | null;
   option_id?: string | null;
 }

@@ -763,6 +763,25 @@ function QuestionRenderer({
           onSubmitTimeseries={onSubmitTimeseries ?? (() => {})}
         />
       );
+    case "rank":
+      return (
+        <RankCapture
+          question={step.question}
+          allServings={allServings}
+          loading={loading}
+          error={error}
+          onSubmit={onSubmit}
+        />
+      );
+    case "rata":
+      return (
+        <RataCapture
+          question={step.question}
+          loading={loading}
+          error={error}
+          onSubmit={onSubmit}
+        />
+      );
     default:
       return (
         <p style={{ color: "#6b7280", margin: "2rem 0" }}>
@@ -1839,6 +1858,229 @@ function TiCapture({
         style={{ ...s.btnPrimary, background: "#7c3aed", marginTop: "0.25rem" }}
       >
         {loading ? t(locale, "submitting") : "Finish Evaluation"}
+      </button>
+    </div>
+  );
+}
+
+// ── Rank capture (drag-to-reorder via up/down buttons) ───────────────────────
+
+function RankCapture({
+  question,
+  allServings,
+  loading,
+  error,
+  onSubmit,
+}: {
+  question: RunnerQuestion;
+  allServings: Serving[];
+  loading: boolean;
+  error: string | null;
+  onSubmit: (values: ResponseValue[]) => void;
+}) {
+  const { locale } = useLocale();
+  const [items, setItems] = useState<Serving[]>(() => {
+    const copy = [...allServings];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  });
+
+  function move(index: number, dir: -1 | 1) {
+    const next = [...items];
+    const target = index + dir;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setItems(next);
+  }
+
+  function handleSubmit() {
+    const ranks = items.map((srv, i) => ({ blind_code: srv.blind_code, rank: i + 1 }));
+    onSubmit([{ value_type: "json", json_value: { ranks } }]);
+  }
+
+  return (
+    <div>
+      <p style={s.stepLabel}>Ranking</p>
+      <h2 style={s.questionPrompt}>{question.prompt}</h2>
+      <p style={s.instruction}>Use ▲ ▼ to arrange samples from most preferred (rank 1) to least preferred.</p>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", margin: "1rem 0 1.5rem" }}>
+        {items.map((srv, i) => (
+          <div
+            key={srv.id}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.75rem",
+              background: "#f9fafb",
+              border: "1px solid #e5e7eb",
+              borderRadius: 10,
+              padding: "0.65rem 0.9rem",
+            }}
+          >
+            <span style={{ fontSize: "1.1rem", fontWeight: 800, color: "#2563eb", minWidth: 22, textAlign: "center" }}>
+              {i + 1}
+            </span>
+            <span style={{ flex: 1, fontWeight: 600, fontFamily: "monospace", fontSize: "1rem", color: "#111827" }}>
+              {srv.blind_code}
+            </span>
+            <button
+              onClick={() => move(i, -1)}
+              disabled={loading || i === 0}
+              aria-label="Move up"
+              style={{
+                padding: "0.25rem 0.6rem",
+                background: "transparent",
+                border: "1px solid #d1d5db",
+                borderRadius: 6,
+                cursor: i === 0 ? "default" : "pointer",
+                opacity: i === 0 ? 0.3 : 1,
+                fontSize: "0.85rem",
+              }}
+            >▲</button>
+            <button
+              onClick={() => move(i, 1)}
+              disabled={loading || i === items.length - 1}
+              aria-label="Move down"
+              style={{
+                padding: "0.25rem 0.6rem",
+                background: "transparent",
+                border: "1px solid #d1d5db",
+                borderRadius: 6,
+                cursor: i === items.length - 1 ? "default" : "pointer",
+                opacity: i === items.length - 1 ? 0.3 : 1,
+                fontSize: "0.85rem",
+              }}
+            >▼</button>
+          </div>
+        ))}
+      </div>
+
+      {error && <p style={s.error}>{error}</p>}
+
+      <button onClick={handleSubmit} disabled={loading} style={s.btnPrimary}>
+        {loading ? t(locale, "submitting") : t(locale, "next")}
+      </button>
+    </div>
+  );
+}
+
+// ── RATA capture (Rate-All-That-Apply) ────────────────────────────────────────
+
+function RataCapture({
+  question,
+  loading,
+  error,
+  onSubmit,
+}: {
+  question: RunnerQuestion;
+  loading: boolean;
+  error: string | null;
+  onSubmit: (values: ResponseValue[]) => void;
+}) {
+  const { locale } = useLocale();
+  const cfg = question.config as { intensity_levels?: number; randomize?: boolean };
+  const levels = cfg.intensity_levels ?? 5;
+
+  const [displayOptions] = useState<QuestionOption[]>(() => {
+    const opts = [...question.options];
+    if (cfg.randomize) {
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+    }
+    return opts;
+  });
+
+  // optId → 0 = not selected, 1..levels = intensity
+  const [ratings, setRatings] = useState<Record<string, number>>({});
+
+  function toggleOption(optId: string) {
+    setRatings((prev) => {
+      const cur = prev[optId] ?? 0;
+      return { ...prev, [optId]: cur > 0 ? 0 : 1 };
+    });
+  }
+
+  function setIntensity(optId: string, val: number) {
+    setRatings((prev) => ({ ...prev, [optId]: val }));
+  }
+
+  function handleSubmit() {
+    const values: ResponseValue[] = displayOptions.map((opt) => ({
+      value_type: "integer",
+      integer_value: ratings[opt.id] ?? 0,
+      option_id: opt.id,
+      attribute_id: opt.attribute_id ?? null,
+    }));
+    onSubmit(values);
+  }
+
+  return (
+    <div>
+      <h2 style={s.questionPrompt}>{question.prompt}</h2>
+      <p style={s.instruction}>Check attributes that apply, then rate their intensity.</p>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", margin: "1rem 0 1.5rem" }}>
+        {displayOptions.map((opt) => {
+          const val = ratings[opt.id] ?? 0;
+          const checked = val > 0;
+          return (
+            <div
+              key={opt.id}
+              style={{
+                background: checked ? "#eff6ff" : "#f9fafb",
+                border: `1px solid ${checked ? "#bfdbfe" : "#e5e7eb"}`,
+                borderRadius: 10,
+                padding: "0.65rem 0.9rem",
+                transition: "border-color 0.15s, background 0.15s",
+              }}
+            >
+              <label style={{ display: "flex", alignItems: "center", gap: "0.6rem", cursor: loading ? "default" : "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => { if (!loading) toggleOption(opt.id); }}
+                  style={{ accentColor: "#2563eb", flexShrink: 0 }}
+                />
+                <span style={{ fontWeight: 600, color: "#111827", flex: 1 }}>{opt.label}</span>
+                {checked && (
+                  <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#1d4ed8", minWidth: 20, textAlign: "right" }}>
+                    {val}
+                  </span>
+                )}
+              </label>
+              {checked && (
+                <div style={{ marginTop: "0.5rem", paddingLeft: "1.6rem" }}>
+                  <input
+                    type="range"
+                    min={1}
+                    max={levels}
+                    step={1}
+                    value={val}
+                    onChange={(e) => setIntensity(opt.id, parseInt(e.target.value, 10))}
+                    disabled={loading}
+                    style={{ width: "100%", accentColor: "#2563eb" }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "#9ca3af", marginTop: 2 }}>
+                    <span>1 — weak</span>
+                    <span>{levels} — strong</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {error && <p style={s.error}>{error}</p>}
+
+      <button onClick={handleSubmit} disabled={loading} style={s.btnPrimary}>
+        {loading ? t(locale, "submitting") : t(locale, "next")}
       </button>
     </div>
   );
