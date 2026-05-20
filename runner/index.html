@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sensory Evaluation</title>
+    <meta name="theme-color" content="#2563eb" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Sensory" />
+    <link rel="manifest" href="/run/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/run/icon.svg" />
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .skip-nav {
+        position: absolute; top: -48px; left: 8px;
+        background: #2563eb; color: #fff;
+        padding: 8px 16px; border-radius: 0 0 6px 6px;
+        font-size: 14px; font-weight: 600; text-decoration: none;
+        z-index: 9999; transition: top .15s;
+      }
+      .skip-nav:focus { top: 0; }
+    </style>
+  </head>
+  <body>
+    <a class="skip-nav" href="#main-content">Skip to main content</a>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

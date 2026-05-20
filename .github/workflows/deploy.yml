@@ -1,0 +1,47 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host:     ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key:      ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -e
+            cd ${{ secrets.DEPLOY_PATH }}
+
+            echo "── Pulling latest code ──"
+            git pull origin main
+
+            echo "── Building images ──"
+            docker compose -f docker-compose.prod.yml build
+
+            echo "── Running migrations ──"
+            docker compose -f docker-compose.prod.yml run --rm migrate
+
+            echo "── Restarting services ──"
+            docker compose -f docker-compose.prod.yml up -d \
+              api worker-analysis worker-exports worker-panelists worker-invitations web
+
+            echo "── Healthcheck ──"
+            sleep 10
+            curl -sf http://localhost/api/v1/health/readyz | grep -q '"ready":true'
+            echo "Deploy successful ✓"

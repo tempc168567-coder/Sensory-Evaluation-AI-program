@@ -1,0 +1,539 @@
+import { createRoute, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { authenticatedRoute } from "./_authenticated";
+import {
+  attributesApi,
+  lexiconsApi,
+  type AttributePublic,
+  type LexiconCreate,
+  type LexiconDetail,
+  type LexiconPublic,
+} from "../api/lexicons";
+
+export const lexiconsRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/lexicons",
+  component: LexiconsPage,
+});
+
+type Tab = "lexicons" | "attributes";
+
+function LexiconsPage() {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<Tab>("lexicons");
+
+  return (
+    <div style={s.page}>
+      <header style={s.header}>
+        <button onClick={() => navigate({ to: "/studies" })} style={s.backBtn}>← Studies</button>
+        <h1 style={s.h1}>Lexicons</h1>
+      </header>
+
+      <div style={s.tabs}>
+        {(["lexicons", "attributes"] as Tab[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            style={{ ...s.tabBtn, ...(tab === t ? s.tabActive : {}) }}
+          >
+            {t === "lexicons" ? "Lexicons" : "Attributes"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "lexicons" && <LexiconsTab />}
+      {tab === "attributes" && <AttributesTab />}
+    </div>
+  );
+}
+
+// ── Lexicons tab ──────────────────────────────────────────────────────────────
+
+function LexiconsTab() {
+  const qc = useQueryClient();
+  const [q, setQ] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const { data: lexicons = [], isLoading } = useQuery({
+    queryKey: ["lexicons", q],
+    queryFn: () => lexiconsApi.list(q ? { q } : undefined),
+    staleTime: 10_000,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: LexiconCreate) => lexiconsApi.create(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lexicons"] });
+      setShowCreate(false);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => lexiconsApi.delete(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lexicons"] });
+      setExpandedId(null);
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: (id: string) => lexiconsApi.publish(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["lexicons"] }),
+  });
+
+  const cloneMutation = useMutation({
+    mutationFn: (id: string) => lexiconsApi.clone(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["lexicons"] }),
+  });
+
+  return (
+    <section style={s.card}>
+      <div style={s.toolbar}>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search lexicons…"
+          style={{ ...s.input, minWidth: 220 }}
+        />
+        <button onClick={() => setShowCreate((v) => !v)} style={s.btnPrimary}>
+          + New Lexicon
+        </button>
+      </div>
+
+      {showCreate && (
+        <CreateLexiconForm
+          onSubmit={(data) => createMutation.mutate(data)}
+          onCancel={() => setShowCreate(false)}
+          isPending={createMutation.isPending}
+        />
+      )}
+
+      {isLoading && <p style={s.muted}>Loading…</p>}
+      {!isLoading && lexicons.length === 0 && <p style={s.muted}>No lexicons yet.</p>}
+
+      {lexicons.map((lex) => (
+        <div key={lex.id} style={s.lexCard}>
+          <div
+            style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}
+            onClick={() => setExpandedId((id) => (id === lex.id ? null : lex.id))}
+          >
+            <div style={{ flex: 1 }}>
+              <span style={{ fontWeight: 600 }}>{lex.name}</span>
+              {lex.domain && <span style={{ ...s.badge, marginLeft: 8 }}>{lex.domain}</span>}
+              {lex.is_published && <span style={{ ...s.badge, ...s.publishedBadge, marginLeft: 6 }}>Published</span>}
+              <span style={{ ...s.muted, marginLeft: 10 }}>{lex.attribute_count} attrs</span>
+            </div>
+            <div style={{ display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
+              {!lex.is_published && (
+                <button
+                  onClick={() => publishMutation.mutate(lex.id)}
+                  disabled={publishMutation.isPending}
+                  style={s.btnGhost}
+                >
+                  Publish
+                </button>
+              )}
+              <button
+                onClick={() => cloneMutation.mutate(lex.id)}
+                disabled={cloneMutation.isPending}
+                style={s.btnGhost}
+              >
+                Clone
+              </button>
+              <button
+                onClick={() => { if (confirm(`Delete "${lex.name}"?`)) deleteMutation.mutate(lex.id); }}
+                style={s.btnRemove}
+              >
+                ✕
+              </button>
+            </div>
+            <span style={s.chevron}>{expandedId === lex.id ? "▲" : "▼"}</span>
+          </div>
+
+          {expandedId === lex.id && <LexiconDetailPanel lexicon={lex} />}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CreateLexiconForm({
+  onSubmit,
+  onCancel,
+  isPending,
+}: {
+  onSubmit: (data: LexiconCreate) => void;
+  onCancel: () => void;
+  isPending: boolean;
+}) {
+  const [name, setName] = useState("");
+  const [domain, setDomain] = useState("");
+  const [description, setDescription] = useState("");
+
+  function handleSubmit() {
+    if (!name.trim()) return;
+    onSubmit({ name: name.trim(), domain: domain.trim() || undefined, description: description.trim() || undefined });
+  }
+
+  return (
+    <div style={s.createForm}>
+      <div style={s.formGrid}>
+        <label style={s.label}>
+          Name *
+          <input value={name} onChange={(e) => setName(e.target.value)} style={s.input} placeholder="e.g. Dairy Aroma Panel" />
+        </label>
+        <label style={s.label}>
+          Domain
+          <input value={domain} onChange={(e) => setDomain(e.target.value)} style={s.input} placeholder="e.g. dairy, coffee, wine" />
+        </label>
+      </div>
+      <label style={s.label}>
+        Description
+        <input value={description} onChange={(e) => setDescription(e.target.value)} style={s.input} placeholder="Optional description" />
+      </label>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={handleSubmit} disabled={!name.trim() || isPending} style={{ ...s.btnPrimary, opacity: !name.trim() || isPending ? 0.5 : 1 }}>
+          {isPending ? "Creating…" : "Create"}
+        </button>
+        <button onClick={onCancel} style={s.btnGhost}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function LexiconDetailPanel({ lexicon }: { lexicon: LexiconPublic }) {
+  const qc = useQueryClient();
+  const [attrSearch, setAttrSearch] = useState("");
+  const [editName, setEditName] = useState(lexicon.name);
+  const [editing, setEditing] = useState(false);
+
+  const { data: detail } = useQuery({
+    queryKey: ["lexicon", lexicon.id],
+    queryFn: () => lexiconsApi.get(lexicon.id),
+    staleTime: 5_000,
+  });
+
+  const { data: allAttrs = [] } = useQuery({
+    queryKey: ["attributes", attrSearch],
+    queryFn: () => attributesApi.list(attrSearch ? { q: attrSearch } : undefined),
+    staleTime: 10_000,
+    enabled: attrSearch.length > 0,
+  });
+
+  const patchMutation = useMutation({
+    mutationFn: (name: string) => lexiconsApi.patch(lexicon.id, { name }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lexicons"] });
+      qc.invalidateQueries({ queryKey: ["lexicon", lexicon.id] });
+      setEditing(false);
+    },
+  });
+
+  const addAttrMutation = useMutation({
+    mutationFn: (attrId: string) => lexiconsApi.addAttribute(lexicon.id, attrId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lexicon", lexicon.id] });
+      qc.invalidateQueries({ queryKey: ["lexicons"] });
+      setAttrSearch("");
+    },
+  });
+
+  const removeAttrMutation = useMutation({
+    mutationFn: (attrId: string) => lexiconsApi.removeAttribute(lexicon.id, attrId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lexicon", lexicon.id] });
+      qc.invalidateQueries({ queryKey: ["lexicons"] });
+    },
+  });
+
+  const currentIds = new Set(detail?.attributes.map((a) => a.id) ?? []);
+  const candidates = allAttrs.filter((a) => !currentIds.has(a.id)).slice(0, 8);
+
+  return (
+    <div style={s.detailPanel}>
+      {/* Rename */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: "0.75rem" }}>
+        {editing ? (
+          <>
+            <input value={editName} onChange={(e) => setEditName(e.target.value)} style={{ ...s.input, flex: 1 }} />
+            <button onClick={() => patchMutation.mutate(editName)} disabled={patchMutation.isPending} style={s.btnPrimary}>Save</button>
+            <button onClick={() => setEditing(false)} style={s.btnGhost}>Cancel</button>
+          </>
+        ) : (
+          <button onClick={() => setEditing(true)} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>Rename</button>
+        )}
+      </div>
+
+      {/* Current attributes */}
+      <p style={{ ...s.cardTitle, marginBottom: "0.5rem" }}>Attributes in this lexicon</p>
+      {!detail && <p style={s.muted}>Loading…</p>}
+      {detail && detail.attributes.length === 0 && <p style={s.muted}>No attributes yet. Search below to add.</p>}
+      {detail?.attributes.map((attr) => (
+        <AttributeRow
+          key={attr.id}
+          attr={attr}
+          onRemove={() => removeAttrMutation.mutate(attr.id)}
+        />
+      ))}
+
+      {/* Add attribute search */}
+      <div style={{ marginTop: "0.75rem", borderTop: "1px solid #e5e7eb", paddingTop: "0.75rem" }}>
+        <p style={{ ...s.muted, fontWeight: 600, marginBottom: 6 }}>Add attribute</p>
+        <input
+          value={attrSearch}
+          onChange={(e) => setAttrSearch(e.target.value)}
+          placeholder="Search by term…"
+          style={{ ...s.input, width: "100%", marginBottom: 6 }}
+        />
+        {attrSearch.length > 0 && candidates.length === 0 && (
+          <p style={s.muted}>No matching attributes found.</p>
+        )}
+        {candidates.length > 0 && (
+          <div style={s.candidateList}>
+            {candidates.map((attr) => (
+              <button
+                key={attr.id}
+                onClick={() => addAttrMutation.mutate(attr.id)}
+                style={s.candidateRow}
+              >
+                <span style={{ fontWeight: 600, fontSize: "0.875rem" }}>{attr.term}</span>
+                {attr.modality && <span style={s.badge}>{attr.modality}</span>}
+                {attr.definition && <span style={{ ...s.muted, flex: 1, textAlign: "left" as const }}>{attr.definition.slice(0, 60)}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AttributeRow({ attr, onRemove }: { attr: AttributePublic; onRemove: () => void }) {
+  return (
+    <div style={s.attrRow}>
+      <span style={{ fontWeight: 600, fontSize: "0.875rem", minWidth: 140 }}>{attr.term}</span>
+      {attr.modality && <span style={s.badge}>{attr.modality}</span>}
+      {attr.definition && <span style={{ ...s.muted, flex: 1 }}>{attr.definition.slice(0, 80)}</span>}
+      <button onClick={onRemove} style={s.btnRemove}>✕</button>
+    </div>
+  );
+}
+
+// ── Attributes tab ────────────────────────────────────────────────────────────
+
+const MODALITIES = ["aroma", "taste", "texture", "appearance", "mouthfeel", "aftertaste", "overall"];
+
+function AttributesTab() {
+  const qc = useQueryClient();
+  const [q, setQ] = useState("");
+  const [modality, setModality] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const { data: attrs = [], isLoading } = useQuery({
+    queryKey: ["attributes", q, modality],
+    queryFn: () => attributesApi.list({ q: q || undefined, modality: modality || undefined }),
+    staleTime: 10_000,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: { term: string; modality?: string; definition?: string }) =>
+      attributesApi.create(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["attributes"] });
+      setShowCreate(false);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => attributesApi.delete(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["attributes"] }),
+  });
+
+  return (
+    <section style={s.card}>
+      <div style={s.toolbar}>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search attributes…"
+          style={{ ...s.input, minWidth: 200 }}
+        />
+        <select value={modality} onChange={(e) => setModality(e.target.value)} style={s.input}>
+          <option value="">All modalities</option>
+          {MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <button onClick={() => setShowCreate((v) => !v)} style={s.btnPrimary}>
+          + New Attribute
+        </button>
+      </div>
+
+      {showCreate && (
+        <CreateAttributeForm
+          onSubmit={(data) => createMutation.mutate(data)}
+          onCancel={() => setShowCreate(false)}
+          isPending={createMutation.isPending}
+        />
+      )}
+
+      {isLoading && <p style={s.muted}>Loading…</p>}
+      {!isLoading && attrs.length === 0 && <p style={s.muted}>No attributes found.</p>}
+
+      {attrs.map((attr) => (
+        <div key={attr.id}>
+          <div style={s.attrRow}>
+            <span
+              style={{ fontWeight: 600, fontSize: "0.875rem", minWidth: 140, cursor: "pointer" }}
+              onClick={() => setEditingId((id) => (id === attr.id ? null : attr.id))}
+            >
+              {attr.term}
+            </span>
+            {attr.modality && <span style={s.badge}>{attr.modality}</span>}
+            {attr.definition && <span style={{ ...s.muted, flex: 1 }}>{attr.definition.slice(0, 100)}</span>}
+            <button onClick={() => setEditingId((id) => (id === attr.id ? null : attr.id))} style={s.btnGhost}>
+              Edit
+            </button>
+            <button
+              onClick={() => { if (confirm(`Delete "${attr.term}"?`)) deleteMutation.mutate(attr.id); }}
+              style={s.btnRemove}
+            >
+              ✕
+            </button>
+          </div>
+          {editingId === attr.id && (
+            <EditAttributeForm
+              attr={attr}
+              onDone={() => {
+                qc.invalidateQueries({ queryKey: ["attributes"] });
+                setEditingId(null);
+              }}
+            />
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CreateAttributeForm({
+  onSubmit,
+  onCancel,
+  isPending,
+}: {
+  onSubmit: (data: { term: string; modality?: string; definition?: string }) => void;
+  onCancel: () => void;
+  isPending: boolean;
+}) {
+  const [term, setTerm] = useState("");
+  const [modality, setModality] = useState("");
+  const [definition, setDefinition] = useState("");
+
+  return (
+    <div style={s.createForm}>
+      <div style={s.formGrid}>
+        <label style={s.label}>
+          Term *
+          <input value={term} onChange={(e) => setTerm(e.target.value)} style={s.input} placeholder="e.g. vanilla" />
+        </label>
+        <label style={s.label}>
+          Modality
+          <select value={modality} onChange={(e) => setModality(e.target.value)} style={s.input}>
+            <option value="">—</option>
+            {MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+      </div>
+      <label style={s.label}>
+        Definition
+        <input value={definition} onChange={(e) => setDefinition(e.target.value)} style={s.input} placeholder="Optional short definition" />
+      </label>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button
+          onClick={() => onSubmit({ term: term.trim(), modality: modality || undefined, definition: definition.trim() || undefined })}
+          disabled={!term.trim() || isPending}
+          style={{ ...s.btnPrimary, opacity: !term.trim() || isPending ? 0.5 : 1 }}
+        >
+          {isPending ? "Creating…" : "Create"}
+        </button>
+        <button onClick={onCancel} style={s.btnGhost}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function EditAttributeForm({ attr, onDone }: { attr: AttributePublic; onDone: () => void }) {
+  const [term, setTerm] = useState(attr.term);
+  const [modality, setModality] = useState(attr.modality ?? "");
+  const [definition, setDefinition] = useState(attr.definition ?? "");
+
+  const patchMutation = useMutation({
+    mutationFn: () =>
+      attributesApi.patch(attr.id, {
+        term: term.trim(),
+        modality: modality || undefined,
+        definition: definition.trim() || undefined,
+      }),
+    onSuccess: onDone,
+  });
+
+  return (
+    <div style={{ ...s.createForm, marginLeft: "2rem", marginBottom: "0.5rem" }}>
+      <div style={s.formGrid}>
+        <label style={s.label}>
+          Term
+          <input value={term} onChange={(e) => setTerm(e.target.value)} style={s.input} />
+        </label>
+        <label style={s.label}>
+          Modality
+          <select value={modality} onChange={(e) => setModality(e.target.value)} style={s.input}>
+            <option value="">—</option>
+            {MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+      </div>
+      <label style={s.label}>
+        Definition
+        <input value={definition} onChange={(e) => setDefinition(e.target.value)} style={s.input} />
+      </label>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={() => patchMutation.mutate()} disabled={patchMutation.isPending} style={s.btnPrimary}>
+          {patchMutation.isPending ? "Saving…" : "Save"}
+        </button>
+        <button onClick={onDone} style={s.btnGhost}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Styles ────────────────────────────────────────────────────────────────────
+
+const s = {
+  page: { maxWidth: 960, margin: "0 auto", padding: "2rem 1.5rem", fontFamily: "system-ui, sans-serif" },
+  header: { display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1.5rem" },
+  h1: { margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "#111827" },
+  backBtn: { background: "none", border: "1px solid #d1d5db", borderRadius: 6, padding: "0.35rem 0.75rem", fontSize: "0.875rem", cursor: "pointer", color: "#374151" },
+  tabs: { display: "flex", gap: 0, marginBottom: "1.25rem", borderBottom: "2px solid #e5e7eb" },
+  tabBtn: { padding: "0.5rem 1.25rem", border: "none", borderBottom: "2px solid transparent", marginBottom: -2, background: "transparent", fontSize: "0.9rem", fontWeight: 500, color: "#6b7280", cursor: "pointer" },
+  tabActive: { color: "#2563eb", borderBottomColor: "#2563eb" },
+  card: { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: "1.25rem 1.5rem" },
+  cardTitle: { margin: "0 0 0.5rem", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.05em", color: "#6b7280" },
+  toolbar: { display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem", flexWrap: "wrap" as const },
+  input: { padding: "0.45rem 0.75rem", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.875rem", fontFamily: "inherit", outline: "none" },
+  label: { display: "flex", flexDirection: "column" as const, gap: "0.3rem", fontSize: "0.875rem", fontWeight: 500, color: "#374151" },
+  badge: { background: "#f3f4f6", color: "#374151", padding: "0.15rem 0.5rem", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" as const },
+  publishedBadge: { background: "#dcfce7", color: "#15803d" },
+  lexCard: { border: "1px solid #e5e7eb", borderRadius: 8, padding: "0.875rem 1rem", marginBottom: "0.75rem" },
+  detailPanel: { marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid #f3f4f6" },
+  attrRow: { display: "flex", alignItems: "center", gap: 8, padding: "0.45rem 0.25rem", borderBottom: "1px solid #f9fafb" },
+  candidateList: { border: "1px solid #e5e7eb", borderRadius: 6, overflow: "hidden" },
+  candidateRow: { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "0.45rem 0.75rem", background: "transparent", border: "none", borderBottom: "1px solid #f9fafb", cursor: "pointer", textAlign: "left" as const },
+  createForm: { background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 8, padding: "1rem", marginBottom: "1rem", display: "flex", flexDirection: "column" as const, gap: "0.75rem" },
+  formGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" },
+  chevron: { color: "#9ca3af", fontSize: "0.7rem", flexShrink: 0 },
+  muted: { color: "#9ca3af", fontSize: "0.875rem", margin: "0.15rem 0" },
+  btnPrimary: { padding: "0.5rem 1.25rem", background: "#2563eb", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.875rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" as const },
+  btnGhost: { padding: "0.45rem 0.75rem", background: "transparent", color: "#374151", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.875rem", cursor: "pointer" },
+  btnRemove: { padding: "0.1rem 0.45rem", background: "transparent", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 4, fontSize: "0.875rem", cursor: "pointer", flexShrink: 0 },
+} as const;

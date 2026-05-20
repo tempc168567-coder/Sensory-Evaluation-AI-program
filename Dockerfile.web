@@ -1,0 +1,40 @@
+# Builds both SPAs and packages them into a single nginx image.
+#
+# Build args:
+#   VITE_API_BASE  – API prefix seen by the browser (default /api/v1)
+
+# ── Frontend SPA ──────────────────────────────────────────────────────────────
+FROM node:20-alpine AS frontend-builder
+ARG VITE_API_BASE=/api/v1
+ENV VITE_API_BASE=$VITE_API_BASE
+WORKDIR /app
+COPY frontend/package*.json ./
+RUN npm ci --prefer-offline
+COPY frontend/ ./
+RUN npm run build
+
+# ── Runner SPA ────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS runner-builder
+ARG VITE_API_BASE=/api/v1
+ENV VITE_API_BASE=$VITE_API_BASE
+WORKDIR /app
+COPY runner/package*.json ./
+RUN npm ci --prefer-offline
+COPY runner/ ./
+RUN npm run build
+
+# ── nginx serving both SPAs ───────────────────────────────────────────────────
+FROM nginx:1.27-alpine
+
+# Remove default config
+RUN rm /etc/nginx/conf.d/default.conf
+
+COPY nginx/prod.conf /etc/nginx/conf.d/default.conf
+
+# Researcher frontend → /usr/share/nginx/html/
+COPY --from=frontend-builder /app/dist /usr/share/nginx/html
+
+# Runner SPA → /usr/share/nginx/html/run/
+COPY --from=runner-builder /app/dist /usr/share/nginx/html/run
+
+EXPOSE 80

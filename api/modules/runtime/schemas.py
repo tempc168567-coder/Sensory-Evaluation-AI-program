@@ -1,0 +1,94 @@
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel
+
+
+class DeploymentInfoResponse(BaseModel):
+    name: str
+    mode: str
+    organization_name: str
+    consent_text: str
+    consent_version: str
+
+
+class AnonymousPanelistCreate(BaseModel):
+    consent_version: str
+    client_info: dict[str, Any] = {}
+
+
+class AnonymousPanelistResponse(BaseModel):
+    panelist_id: UUID
+
+
+class SessionStartRequest(BaseModel):
+    panelist_id: UUID
+    consent_version: str | None = None
+    locale: str = "en"
+    client_info: dict[str, Any] = {}
+
+
+class ServingPublic(BaseModel):
+    id: UUID
+    position: int
+    blind_code: str
+    study_sample_id: UUID
+
+
+class SessionStartResponse(BaseModel):
+    session_id: UUID
+    session_token: str
+    expires_at: datetime
+    questionnaire: dict[str, Any]  # questions + servings for this panelist
+
+
+class ResponseValueSubmit(BaseModel):
+    attribute_id: UUID | None = None
+    option_id: UUID | None = None
+    value_type: str  # numeric | integer | text | boolean | json | timeseries_ref
+    numeric_value: float | None = None
+    integer_value: int | None = None
+    text_value: str | None = None
+    bool_value: bool | None = None
+    json_value: dict[str, Any] | None = None
+
+
+class ResponseSubmit(BaseModel):
+    question_id: UUID
+    serving_id: UUID | None = None
+    duration_ms: int | None = None
+    responded_at: datetime | None = None
+    values: list[ResponseValueSubmit]
+
+
+class ResponseResult(BaseModel):
+    response_id: UUID
+    accepted: bool
+
+
+class SessionStatus(BaseModel):
+    session_id: UUID
+    status: str
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+class TimeseriesPoint(BaseModel):
+    t_ms: int
+    attribute_id: UUID | None = None
+    event: str | None = None       # "start" | "dominant" | "stop"  (TDS)
+    intensity: float | None = None  # TI
+
+
+class TimeseriesUploadRequest(BaseModel):
+    question_id: UUID
+    serving_id: UUID | None = None
+    duration_ms: int | None = None
+    points: list[TimeseriesPoint]
+
+
+class TimeseriesUploadResult(BaseModel):
+    response_id: UUID
+    accepted: bool
+    points_saved: int

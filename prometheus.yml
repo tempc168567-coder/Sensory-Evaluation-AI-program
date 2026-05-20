@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # FastAPI app — HTTP latency, custom business KPIs, RQ gauges
+  - job_name: sensory-api
+    static_configs:
+      - targets: ['api:8000']
+    metrics_path: /metrics
+
+  # PostgreSQL — connections, transaction rate, cache ratio, DB size
+  - job_name: postgres-exporter
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

@@ -1,0 +1,37 @@
+# Secrets — never commit
+.env
+
+# Claude Code session data
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+frontend/dist/
+runner/dist/
+
+# Docker volumes (if bind-mounted locally)
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+*.lnk
+
+# Local notes / scratch files
+*.txt
+
+# IDE
+.idea/
+.vscode/
+*.swp
