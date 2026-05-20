@@ -23,6 +23,10 @@ runner/dist/
 # Docker volumes (if bind-mounted locally)
 data/
 
+# Load test output (CSV/JSON artifacts; .gitkeep keeps the directory tracked)
+results/*.csv
+results/*.json
+
 # OS
 .DS_Store
 Thumbs.db

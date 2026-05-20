@@ -1,0 +1,131 @@
+name: Load Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "API base URL (default: http://localhost from docker-compose)"
+        required: false
+        default: "http://localhost"
+      duration:
+        description: "Override scenario duration (e.g. '1m' for quick smoke). Leave blank for default (3 min)."
+        required: false
+        default: ""
+
+jobs:
+  load-test:
+    name: k6 — 30 VU panelist session
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── Start the full stack ──────────────────────────────────────────────────
+      - name: Copy env template
+        run: |
+          cp .env.example .env
+          # Override secrets with safe CI values
+          echo "SECRET_KEY=ci-secret-key-load-test" >> .env
+          echo "DB_PASSWORD=sensory"                 >> .env
+          echo "MINIO_ACCESS_KEY=minioadmin"         >> .env
+          echo "MINIO_SECRET_KEY=minioadmin"         >> .env
+          echo "GRAFANA_PASSWORD=grafana"            >> .env
+
+      - name: Start services
+        run: |
+          docker compose -f docker-compose.prod.yml up -d db redis api
+          # Wait for API health check
+          timeout 120 bash -c '
+            until curl -sf http://localhost/api/v1/health; do
+              echo "Waiting for API..."; sleep 3
+            done
+          '
+
+      - name: Run migrations + seed
+        run: |
+          docker compose -f docker-compose.prod.yml exec -T api \
+            alembic upgrade head
+          docker compose -f docker-compose.prod.yml exec -T api \
+            python api/seed.py || true   # seed is idempotent; ignore if already done
+
+      # ── Install k6 ───────────────────────────────────────────────────────────
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring \
+            --keyring /usr/share/keyrings/k6-archive-keyring.gpg \
+            --keyserver hkp://keyserver.ubuntu.com:80 \
+            --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" \
+            | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update -qq
+          sudo apt-get install -y k6
+
+      # ── Run load test ─────────────────────────────────────────────────────────
+      - name: Run k6 load test
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+          ADMIN_EMAIL: admin@example.com
+          ADMIN_PASSWORD: admin1234
+        run: |
+          mkdir -p results
+          k6 run \
+            --env BASE_URL="${BASE_URL}" \
+            --env ADMIN_EMAIL="${ADMIN_EMAIL}" \
+            --env ADMIN_PASSWORD="${ADMIN_PASSWORD}" \
+            --out csv=results/load-${{ github.run_id }}.csv \
+            --summary-export=results/summary-${{ github.run_id }}.json \
+            tests/load/k6-panelist-session.js
+
+      # ── Parse and annotate results ────────────────────────────────────────────
+      - name: Parse pass/fail thresholds
+        if: always()
+        run: |
+          python3 - <<'PYEOF'
+          import json, sys
+
+          with open("results/summary-${{ github.run_id }}.json") as f:
+              s = json.load(f)
+
+          metrics = s.get("metrics", {})
+          passed = True
+
+          checks = {
+              "submit_response_ms p95 < 500ms":  ("submit_response_ms", "p(95)", 500),
+              "session_start_ms  p95 < 1000ms":  ("session_start_ms",   "p(95)", 1000),
+              "panelist_errors  rate < 1%":       ("panelist_errors",    "rate",  0.01),
+          }
+
+          print("\n── Load Test Results ──────────────────────────────────────")
+          for label, (metric, key, limit) in checks.items():
+              val = metrics.get(metric, {}).get("values", {}).get(key, None)
+              if val is None:
+                  print(f"  ? {label}  →  (no data)")
+                  continue
+              ok = val < limit
+              if not ok:
+                  passed = False
+              status = "PASS ✓" if ok else "FAIL ✗"
+              print(f"  {status}  {label}  →  {val:.1f}")
+
+          sessions = metrics.get("sessions_completed_ok", {}).get("values", {}).get("count", 0)
+          print(f"\n  sessions_completed_ok: {int(sessions)}")
+          print("───────────────────────────────────────────────────────────\n")
+
+          sys.exit(0 if passed else 1)
+          PYEOF
+
+      # ── Upload artefacts ──────────────────────────────────────────────────────
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-results-${{ github.run_id }}
+          path: results/
+          retention-days: 30
+
+      # ── Tear down ─────────────────────────────────────────────────────────────
+      - name: Tear down services
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down -v

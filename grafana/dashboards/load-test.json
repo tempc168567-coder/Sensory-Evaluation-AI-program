@@ -1,0 +1,190 @@
+{
+  "title": "Load Test — Panelist Sessions",
+  "uid": "sensory-load-test",
+  "description": "k6 load test results streamed via Prometheus remote-write. Run: make load-test-grafana",
+  "tags": ["sensory", "load-test", "k6"],
+  "timezone": "UTC",
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "time": { "from": "now-30m", "to": "now" },
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "label": "Datasource",
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "refresh": 1,
+        "current": { "text": "Prometheus", "value": "Prometheus" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Virtual Users (VUs)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "area", "textMode": "auto" },
+      "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "mode": "absolute", "steps": [{"color": "blue", "value": null}, {"color": "green", "value": 30}] } }, "overrides": [] },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_vus", "legendFormat": "VUs" }]
+    },
+    {
+      "id": 2,
+      "title": "p95 submit_response (pass < 500 ms)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 5, "x": 4, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "ms", "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 400}, {"color": "red", "value": 500}] } }, "overrides": [] },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_submit_response_ms{quantile=\"0.95\"}", "legendFormat": "p95 submit" }]
+    },
+    {
+      "id": 3,
+      "title": "p95 session_start (pass < 1000 ms)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 5, "x": 9, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "ms", "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 800}, {"color": "red", "value": 1000}] } }, "overrides": [] },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_session_start_ms{quantile=\"0.95\"}", "legendFormat": "p95 start" }]
+    },
+    {
+      "id": 4,
+      "title": "Error Rate (pass < 1%)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 5, "x": 14, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 0.005}, {"color": "red", "value": 0.01}] } }, "overrides": [] },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_panelist_errors", "legendFormat": "error rate" }]
+    },
+    {
+      "id": 5,
+      "title": "Sessions Completed",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "fixed", "fixedColor": "green" } }, "overrides": [] },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_sessions_completed_ok_total", "legendFormat": "completed" }]
+    },
+    {
+      "id": 6,
+      "title": "Virtual Users Over Time",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 6, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 30 }, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "hidden" } },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_vus", "legendFormat": "VUs" }]
+    },
+    {
+      "id": 7,
+      "title": "Response Time Percentiles (submit_response_ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 9, "x": 6, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "ms", "custom": { "lineWidth": 2, "fillOpacity": 5 } }, "overrides": [] },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_submit_response_ms{quantile=\"0.50\"}", "legendFormat": "p50" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_submit_response_ms{quantile=\"0.90\"}", "legendFormat": "p90" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_submit_response_ms{quantile=\"0.95\"}", "legendFormat": "p95 ← threshold" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_submit_response_ms{quantile=\"0.99\"}", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Step Latencies (p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 9, "x": 15, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "ms", "custom": { "lineWidth": 2, "fillOpacity": 5 } }, "overrides": [] },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_session_start_ms{quantile=\"0.95\"}", "legendFormat": "session_start p95" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_submit_response_ms{quantile=\"0.95\"}", "legendFormat": "submit p95" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_complete_session_ms{quantile=\"0.95\"}", "legendFormat": "complete p95" }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "HTTP Request Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 11 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "lineWidth": 1, "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "rate(k6_http_reqs_total[30s])", "legendFormat": "all requests" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "rate(k6_http_reqs_total{name=\"submit\"}[30s])", "legendFormat": "submit" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "rate(k6_http_reqs_total{name=\"start\"}[30s])", "legendFormat": "start" }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "HTTP Duration by Endpoint (p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 11 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "ms", "custom": { "lineWidth": 1, "fillOpacity": 5 } }, "overrides": [] },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"] } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_http_req_duration_milliseconds{name=\"consent\", quantile=\"0.95\"}", "legendFormat": "consent p95" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_http_req_duration_milliseconds{name=\"start\", quantile=\"0.95\"}", "legendFormat": "start p95" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_http_req_duration_milliseconds{name=\"submit\", quantile=\"0.95\"}", "legendFormat": "submit p95" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_http_req_duration_milliseconds{name=\"complete\", quantile=\"0.95\"}", "legendFormat": "complete p95" }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "HTTP Failures & Error Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 11 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "custom": { "lineWidth": 2, "fillOpacity": 15 } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "panelist errors" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_http_req_failed", "legendFormat": "http failed ratio" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "k6_panelist_errors", "legendFormat": "panelist errors" }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Sessions Completed / Iterations",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 18 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "rate(k6_sessions_completed_ok_total[30s])", "legendFormat": "sessions/s" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "rate(k6_iterations_total[30s])", "legendFormat": "iterations/s" }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Network Throughput",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 18 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "Bps", "custom": { "lineWidth": 1, "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "rate(k6_data_received_bytes_total[30s])", "legendFormat": "received" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "rate(k6_data_sent_bytes_total[30s])", "legendFormat": "sent" }
+      ]
+    }
+  ]
+}
