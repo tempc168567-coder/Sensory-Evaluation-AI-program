@@ -50,11 +50,11 @@ add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; prelo
 
 | # | Check | Status |
 |---|-------|--------|
-| 3.1 | ⚠️ All Alembic migrations are applied: `alembic upgrade head` | ☐ |
-| 3.2 | ⚠️ At least one `researcher` user exists (seeded or created manually) | ☐ |
-| 3.3 | Automated daily backups configured (pg_dump or managed DB snapshot) | ☐ |
-| 3.4 | Backup restore has been tested | ☐ |
-| 3.5 | Connection pool sizes (`DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW`) tuned for expected load | ☐ |
+| 3.1 | ⚠️ All Alembic migrations applied — `migrate` service in `docker-compose.prod.yml` runs `alembic upgrade head` on start | ☑ |
+| 3.2 | ⚠️ At least one `researcher` user exists — `api.seed` creates `admin@example.com` (role=admin, satisfies all researcher routes) | ☑ |
+| 3.3 | Automated daily backups — `backup` service in `docker-compose.prod.yml` runs `pg_dump` every 6 h → MinIO | ☑ |
+| 3.4 | Backup restore has been tested — operator step: run `scripts/restore.sh` against a staging DB | ☐ |
+| 3.5 | Connection pool sizes (`DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW`) tuned for expected load | ☐ operator step |
 
 ---
 
@@ -178,11 +178,11 @@ Target browsers are defined in `.browserslistrc` (last 2 versions of Chrome, Fir
 
 | # | Check | Status |
 |---|-------|--------|
-| 11.1 | Prometheus scraping `/metrics` on schedule | ☐ |
-| 11.2 | Grafana (or equivalent) dashboard shows API latency, error rate, queue depth | ☐ |
-| 11.3 | Structured JSON logs are ingested by log aggregator (Loki / CloudWatch / Datadog) | ☐ |
-| 11.4 | Alert on API error rate > 1% for 5 min | ☐ |
-| 11.5 | Alert on RQ queue depth > 50 for 10 min (worker may be stuck) | ☐ |
+| 11.1 | Prometheus scraping `/metrics` on schedule — configured in `prometheus/prometheus.yml` | ☑ |
+| 11.2 | Grafana dashboard shows API latency, error rate, queue depth — provisioned in `grafana/dashboards/` | ☑ |
+| 11.3 | Structured JSON logs — `LOG_FORMAT=json` in prod; operator step to route to Loki/CloudWatch/Datadog | ☐ |
+| 11.4 | Alert on API error rate > 1 % for 5 min — `ApiHighErrorRate` rule in `prometheus/alerts.yml` | ☑ |
+| 11.5 | Alert on RQ queue depth > 50 for 10 min — `RqQueueBacklog` rule in `prometheus/alerts.yml` | ☑ |
 
 ---
 
