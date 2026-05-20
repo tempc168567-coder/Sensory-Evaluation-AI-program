@@ -782,6 +782,33 @@ function QuestionRenderer({
           onSubmit={onSubmit}
         />
       );
+    case "free_text":
+      return (
+        <FreeTextCapture
+          question={step.question}
+          loading={loading}
+          error={error}
+          onSubmit={onSubmit}
+        />
+      );
+    case "demographic":
+      return (
+        <DemographicCapture
+          question={step.question}
+          loading={loading}
+          error={error}
+          onSubmit={onSubmit}
+        />
+      );
+    case "hedonic_face":
+      return (
+        <HedonicFaceScale
+          question={step.question}
+          loading={loading}
+          error={error}
+          onSubmit={onSubmit}
+        />
+      );
     default:
       return (
         <p style={{ color: "#6b7280", margin: "2rem 0" }}>
@@ -2080,6 +2107,311 @@ function RataCapture({
       {error && <p style={s.error}>{error}</p>}
 
       <button onClick={handleSubmit} disabled={loading} style={s.btnPrimary}>
+        {loading ? t(locale, "submitting") : t(locale, "next")}
+      </button>
+    </div>
+  );
+}
+
+// ── Free text (open-ended) ────────────────────────────────────────────────────
+
+function FreeTextCapture({
+  question,
+  loading,
+  error,
+  onSubmit,
+}: {
+  question: RunnerQuestion;
+  loading: boolean;
+  error: string | null;
+  onSubmit: (values: ResponseValue[]) => void;
+}) {
+  const { locale } = useLocale();
+  const cfg = question.config as { max_length?: number; multiline?: boolean };
+  const maxLen = cfg.max_length ?? 2000;
+  const multiline = cfg.multiline !== false;
+  const [text, setText] = useState("");
+
+  function handleSubmit() {
+    onSubmit([{ value_type: "text", text_value: text.trim() || null }]);
+  }
+
+  const canSubmit = !question.is_required || text.trim().length > 0;
+
+  return (
+    <div>
+      <h2 style={s.questionPrompt}>{question.prompt}</h2>
+
+      {multiline ? (
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={maxLen}
+          disabled={loading}
+          rows={4}
+          placeholder={t(locale, "type_here")}
+          style={{
+            width: "100%",
+            padding: "0.6rem 0.75rem",
+            border: "1px solid #d1d5db",
+            borderRadius: 8,
+            fontSize: "0.95rem",
+            fontFamily: "inherit",
+            resize: "vertical",
+            boxSizing: "border-box",
+            marginBottom: "0.5rem",
+          }}
+        />
+      ) : (
+        <input
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={maxLen}
+          disabled={loading}
+          placeholder={t(locale, "type_here")}
+          style={{
+            width: "100%",
+            padding: "0.6rem 0.75rem",
+            border: "1px solid #d1d5db",
+            borderRadius: 8,
+            fontSize: "0.95rem",
+            fontFamily: "inherit",
+            boxSizing: "border-box",
+            marginBottom: "0.5rem",
+          }}
+        />
+      )}
+
+      {maxLen < 2000 && (
+        <p style={{ fontSize: "0.72rem", color: "#9ca3af", margin: "0 0 0.75rem", textAlign: "right" }}>
+          {text.length} / {maxLen}
+        </p>
+      )}
+
+      {error && <p style={s.error}>{error}</p>}
+
+      <button
+        onClick={handleSubmit}
+        disabled={loading || !canSubmit}
+        style={{ ...s.btnPrimary, opacity: !canSubmit ? 0.45 : 1 }}
+      >
+        {loading ? t(locale, "submitting") : t(locale, "next")}
+      </button>
+    </div>
+  );
+}
+
+// ── Demographic (text / select / number / date) ───────────────────────────────
+
+function DemographicCapture({
+  question,
+  loading,
+  error,
+  onSubmit,
+}: {
+  question: RunnerQuestion;
+  loading: boolean;
+  error: string | null;
+  onSubmit: (values: ResponseValue[]) => void;
+}) {
+  const { locale } = useLocale();
+  const cfg = question.config as { field_type?: string; options?: string[] };
+  const fieldType = cfg.field_type ?? (question.options.length > 0 ? "select" : "text");
+
+  const [textVal, setTextVal] = useState("");
+  const [numVal, setNumVal] = useState("");
+  const [selectVal, setSelectVal] = useState("");
+
+  const selectOpts = cfg.options?.length
+    ? cfg.options
+    : question.options.map((o) => o.label);
+
+  function handleSubmit() {
+    let value: ResponseValue;
+    if (fieldType === "number") {
+      value = { value_type: "numeric", numeric_value: parseFloat(numVal) || null };
+    } else if (fieldType === "select") {
+      value = { value_type: "text", text_value: selectVal || null };
+    } else {
+      value = { value_type: "text", text_value: textVal.trim() || null };
+    }
+    onSubmit([value]);
+  }
+
+  const canSubmit = !question.is_required || (
+    fieldType === "number" ? numVal !== "" :
+    fieldType === "select" ? selectVal !== "" :
+    textVal.trim() !== ""
+  );
+
+  return (
+    <div>
+      <h2 style={s.questionPrompt}>{question.prompt}</h2>
+
+      {fieldType === "select" ? (
+        <select
+          value={selectVal}
+          onChange={(e) => setSelectVal(e.target.value)}
+          disabled={loading}
+          style={{
+            width: "100%",
+            padding: "0.6rem 0.75rem",
+            border: "1px solid #d1d5db",
+            borderRadius: 8,
+            fontSize: "0.95rem",
+            fontFamily: "inherit",
+            background: "#fff",
+            marginBottom: "1rem",
+          }}
+        >
+          <option value="">{t(locale, "select_one")}</option>
+          {selectOpts.map((opt) => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
+        </select>
+      ) : fieldType === "number" ? (
+        <input
+          type="number"
+          value={numVal}
+          onChange={(e) => setNumVal(e.target.value)}
+          disabled={loading}
+          style={{
+            width: "100%",
+            padding: "0.6rem 0.75rem",
+            border: "1px solid #d1d5db",
+            borderRadius: 8,
+            fontSize: "0.95rem",
+            fontFamily: "inherit",
+            boxSizing: "border-box",
+            marginBottom: "1rem",
+          }}
+        />
+      ) : fieldType === "date" ? (
+        <input
+          type="date"
+          value={textVal}
+          onChange={(e) => setTextVal(e.target.value)}
+          disabled={loading}
+          style={{
+            width: "100%",
+            padding: "0.6rem 0.75rem",
+            border: "1px solid #d1d5db",
+            borderRadius: 8,
+            fontSize: "0.95rem",
+            fontFamily: "inherit",
+            boxSizing: "border-box",
+            marginBottom: "1rem",
+          }}
+        />
+      ) : (
+        <input
+          type="text"
+          value={textVal}
+          onChange={(e) => setTextVal(e.target.value)}
+          disabled={loading}
+          placeholder={t(locale, "type_here")}
+          style={{
+            width: "100%",
+            padding: "0.6rem 0.75rem",
+            border: "1px solid #d1d5db",
+            borderRadius: 8,
+            fontSize: "0.95rem",
+            fontFamily: "inherit",
+            boxSizing: "border-box",
+            marginBottom: "1rem",
+          }}
+        />
+      )}
+
+      {error && <p style={s.error}>{error}</p>}
+
+      <button
+        onClick={handleSubmit}
+        disabled={loading || !canSubmit}
+        style={{ ...s.btnPrimary, opacity: !canSubmit ? 0.45 : 1 }}
+      >
+        {loading ? t(locale, "submitting") : t(locale, "next")}
+      </button>
+    </div>
+  );
+}
+
+// ── Hedonic face scale (emoji / children's panel) ─────────────────────────────
+
+const FACE_SETS: Record<number, string[]> = {
+  5: ["😢", "😞", "😐", "🙂", "😊"],
+  7: ["😢", "😞", "😕", "😐", "🙂", "😊", "😄"],
+  9: ["😢", "😞", "😕", "😟", "😐", "🙂", "😊", "😄", "😁"],
+};
+
+function HedonicFaceScale({
+  question,
+  loading,
+  error,
+  onSubmit,
+}: {
+  question: RunnerQuestion;
+  loading: boolean;
+  error: string | null;
+  onSubmit: (values: ResponseValue[]) => void;
+}) {
+  const { locale } = useLocale();
+  const cfg = question.config as { levels?: number };
+  const levels = cfg.levels && [5, 7, 9].includes(cfg.levels) ? cfg.levels : 5;
+  const faces = FACE_SETS[levels];
+  const [selected, setSelected] = useState<number | null>(null);
+
+  function handleConfirm() {
+    if (selected === null) return;
+    onSubmit([{ value_type: "integer", integer_value: selected }]);
+  }
+
+  return (
+    <div>
+      <p style={s.stepLabel}>How do you like it?</p>
+      <h2 style={s.questionPrompt}>{question.prompt}</h2>
+
+      <div style={{ display: "flex", justifyContent: "center", gap: "0.5rem", flexWrap: "wrap" as const, margin: "1.5rem 0 1rem" }}>
+        {faces.map((face, i) => {
+          const val = i + 1;
+          const isSelected = selected === val;
+          return (
+            <button
+              key={val}
+              onClick={() => { if (!loading) setSelected(val); }}
+              disabled={loading}
+              aria-label={`${val}`}
+              style={{
+                fontSize: levels <= 5 ? "2.8rem" : "2.2rem",
+                background: isSelected ? "#eff6ff" : "transparent",
+                border: `2px solid ${isSelected ? "#2563eb" : "transparent"}`,
+                borderRadius: 14,
+                padding: "0.4rem 0.5rem",
+                cursor: loading ? "default" : "pointer",
+                transition: "border-color 0.15s, background 0.15s",
+                transform: isSelected ? "scale(1.15)" : "scale(1)",
+                lineHeight: 1,
+              }}
+            >
+              {face}
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "#9ca3af", margin: "0 0.25rem 1.5rem" }}>
+        <span>1 — dislike</span>
+        <span>{levels} — like</span>
+      </div>
+
+      {error && <p style={s.error}>{error}</p>}
+
+      <button
+        onClick={handleConfirm}
+        disabled={loading || selected === null}
+        style={{ ...s.btnPrimary, opacity: selected === null ? 0.45 : 1 }}
+      >
         {loading ? t(locale, "submitting") : t(locale, "next")}
       </button>
     </div>

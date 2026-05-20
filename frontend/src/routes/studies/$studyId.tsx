@@ -237,12 +237,14 @@ function QuestionsSection({
                 </optgroup>
                 <optgroup label="Consumer">
                   <option value="hedonic_9pt">hedonic_9pt</option>
+                  <option value="hedonic_face">hedonic_face</option>
                   <option value="cata">cata</option>
                   <option value="rata">rata</option>
                   <option value="jar">jar</option>
                   <option value="category">category</option>
                   <option value="rank">rank</option>
                   <option value="free_text">free_text</option>
+                  <option value="demographic">demographic</option>
                 </optgroup>
                 <optgroup label="Discrimination">
                   <option value="triangle">triangle</option>

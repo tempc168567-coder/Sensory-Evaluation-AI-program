@@ -38,6 +38,7 @@ const T: Record<Locale, Record<string, string>> = {
     you_selected: "You selected {code} as the odd sample.",
     confirm: "Confirm",
     selected_feedback: "Selected: {val} — {label}",
+    type_here: "Type your answer here…",
     unsupported_type: "Question type \"{type}\" is not yet supported in this runner.",
   },
   "zh-TW": {
@@ -68,6 +69,7 @@ const T: Record<Locale, Record<string, string>> = {
     you_selected: "您選擇了 {code} 作為不同的樣品。",
     confirm: "確認",
     selected_feedback: "已選擇：{val} — {label}",
+    type_here: "請在此輸入您的答案…",
     unsupported_type: "此執行器尚不支援問題類型「{type}」。",
   },
   fr: {
@@ -98,6 +100,7 @@ const T: Record<Locale, Record<string, string>> = {
     you_selected: "Vous avez sélectionné {code} comme échantillon différent.",
     confirm: "Confirmer",
     selected_feedback: "Sélectionné : {val} — {label}",
+    type_here: "Votre réponse ici…",
     unsupported_type: "Le type de question « {type} » n'est pas encore pris en charge.",
   },
   ja: {
@@ -128,6 +131,7 @@ const T: Record<Locale, Record<string, string>> = {
     you_selected: "{code} を異なるサンプルとして選択しました。",
     confirm: "確認",
     selected_feedback: "選択済み：{val} — {label}",
+    type_here: "こちらに回答を入力してください…",
     unsupported_type: "質問タイプ「{type}」はこのランナーではまだサポートされていません。",
   },
   es: {
@@ -158,6 +162,7 @@ const T: Record<Locale, Record<string, string>> = {
     you_selected: "Ha seleccionado {code} como la muestra diferente.",
     confirm: "Confirmar",
     selected_feedback: "Seleccionado: {val} — {label}",
+    type_here: "Escriba su respuesta aquí…",
     unsupported_type: "El tipo de pregunta \"{type}\" aún no es compatible con este ejecutor.",
   },
   de: {
@@ -188,6 +193,7 @@ const T: Record<Locale, Record<string, string>> = {
     you_selected: "Sie haben {code} als die andere Probe ausgewählt.",
     confirm: "Bestätigen",
     selected_feedback: "Ausgewählt: {val} — {label}",
+    type_here: "Antwort hier eingeben…",
     unsupported_type: "Fragetyp „{type}" wird in diesem Runner noch nicht unterstützt.",
   },
 };
