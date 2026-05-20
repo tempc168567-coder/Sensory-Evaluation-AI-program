@@ -5,9 +5,11 @@ import { authenticatedRoute } from "./_authenticated";
 import { useAuth } from "../auth/context";
 import {
   adminApi,
+  auditApi,
   type OrgMemberPublic,
   type UserInvitationPublic,
   type UsageStats,
+  type AuditLogEntry,
 } from "../api/editor";
 
 export const adminRoute = createRoute({
@@ -16,7 +18,7 @@ export const adminRoute = createRoute({
   component: AdminPage,
 });
 
-type Tab = "members" | "invitations" | "stats" | "settings";
+type Tab = "members" | "invitations" | "stats" | "settings" | "audit";
 
 function AdminPage() {
   const { user, logout } = useAuth();
@@ -43,7 +45,7 @@ function AdminPage() {
       </header>
 
       <div style={s.tabs}>
-        {(["members", "invitations", "stats", "settings"] as Tab[]).map((t) => (
+        {(["members", "invitations", "stats", "settings", "audit"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -59,6 +61,7 @@ function AdminPage() {
         {tab === "invitations" && <InvitationsTab />}
         {tab === "stats" && <StatsTab />}
         {tab === "settings" && <SettingsTab />}
+        {tab === "audit" && <AuditTab />}
       </main>
     </div>
   );
@@ -381,6 +384,132 @@ function SettingsTab() {
   );
 }
 
+// ── Audit Log Tab ─────────────────────────────────────────────────────────────
+
+const ENTITY_TYPES = [
+  "studies", "study_versions", "deployments", "sessions",
+  "analyses", "exports", "users", "organization_members",
+  "user_invitations", "panelist_import_jobs",
+];
+
+function AuditTab() {
+  const [entityType, setEntityType] = useState("");
+  const [offset, setOffset] = useState(0);
+  const limit = 50;
+
+  const { data: entries = [], isLoading, isFetching } = useQuery<AuditLogEntry[]>({
+    queryKey: ["admin", "audit", entityType, offset],
+    queryFn: () =>
+      auditApi.list({
+        entity_type: entityType || undefined,
+        limit,
+        offset,
+      }),
+  });
+
+  function relTime(iso: string) {
+    const diff = Date.now() - new Date(iso).getTime();
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return `${Math.floor(h / 24)}d ago`;
+  }
+
+  function short(id: string | null) {
+    return id ? `…${id.slice(-8)}` : "—";
+  }
+
+  function diffBadge(entry: AuditLogEntry) {
+    if (!entry.before && !entry.after) return null;
+    const parts: string[] = [];
+    const all = { ...entry.before, ...entry.after };
+    for (const key of Object.keys(all)) {
+      const b = entry.before?.[key];
+      const a = entry.after?.[key];
+      if (b !== a) {
+        parts.push(b != null ? `${key}: ${JSON.stringify(b)} → ${JSON.stringify(a)}` : `${key}: ${JSON.stringify(a)}`);
+      }
+    }
+    if (!parts.length) return null;
+    return (
+      <span style={s.diffBadge} title={parts.join(" | ")}>
+        {parts.slice(0, 2).join("  ")}
+        {parts.length > 2 && " …"}
+      </span>
+    );
+  }
+
+  return (
+    <section>
+      <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1rem" }}>
+        <h2 style={{ ...s.sectionTitle, margin: 0 }}>Audit Log</h2>
+        <select
+          value={entityType}
+          onChange={(e) => { setEntityType(e.target.value); setOffset(0); }}
+          style={s.select}
+        >
+          <option value="">All entity types</option>
+          {ENTITY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+        {isFetching && <span style={s.muted}>Refreshing…</span>}
+      </div>
+
+      {isLoading && <p style={s.muted}>Loading…</p>}
+      {!isLoading && entries.length === 0 && (
+        <p style={s.muted}>No audit entries found.</p>
+      )}
+
+      {entries.length > 0 && (
+        <table style={s.table}>
+          <thead>
+            <tr>
+              {["Time", "Actor", "Action", "Entity Type", "Entity ID", "Changes"].map((h) => (
+                <th key={h} style={s.th}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((e) => (
+              <tr key={e.id} style={s.tr}>
+                <td style={s.td}>
+                  <span title={new Date(e.at).toLocaleString()}>{relTime(e.at)}</span>
+                </td>
+                <td style={{ ...s.td, fontFamily: "monospace", fontSize: "0.75rem" }}>
+                  {short(e.actor_id)}
+                </td>
+                <td style={s.td}>
+                  <span style={s.actionBadge}>{e.action}</span>
+                </td>
+                <td style={{ ...s.td, color: "#6b7280" }}>{e.entity_type}</td>
+                <td style={{ ...s.td, fontFamily: "monospace", fontSize: "0.75rem" }}>
+                  {short(e.entity_id)}
+                </td>
+                <td style={s.td}>{diffBadge(e)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", alignItems: "center" }}>
+        <button
+          onClick={() => setOffset(Math.max(0, offset - limit))}
+          disabled={offset === 0}
+          style={s.btnGhost}
+        >← Prev</button>
+        <span style={s.muted}>{offset + 1}–{offset + entries.length}</span>
+        <button
+          onClick={() => setOffset(offset + limit)}
+          disabled={entries.length < limit}
+          style={s.btnGhost}
+        >Next →</button>
+      </div>
+    </section>
+  );
+}
+
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const s: Record<string, React.CSSProperties> = {
@@ -441,4 +570,6 @@ const s: Record<string, React.CSSProperties> = {
   bar: { flex: 1, display: "flex", flexDirection: "column" as const, alignItems: "center", justifyContent: "flex-end", height: "100%", position: "relative" as const },
   barFill: { width: "100%", background: "#2563eb", borderRadius: "2px 2px 0 0", minHeight: "2px" },
   barLabel: { position: "absolute" as const, bottom: "-1.25rem", fontSize: "0.5rem", color: "#9ca3af", whiteSpace: "nowrap" as const },
+  actionBadge: { display: "inline-block", background: "#eff6ff", color: "#1d4ed8", borderRadius: "4px", padding: "1px 6px", fontSize: "0.75rem", fontFamily: "monospace" },
+  diffBadge: { display: "inline-block", background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: "4px", padding: "1px 6px", fontSize: "0.75rem", color: "#374151", maxWidth: "320px", overflow: "hidden" as const, textOverflow: "ellipsis" as const, whiteSpace: "nowrap" as const },
 };

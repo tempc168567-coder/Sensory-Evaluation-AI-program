@@ -744,6 +744,35 @@ export interface UsageStats {
   daily_sessions: UsageStatDay[];
 }
 
+export interface AuditLogEntry {
+  id: number;
+  actor_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  ip_hash: string | null;
+  at: string;
+}
+
+export const auditApi = {
+  list: (params?: {
+    entity_type?: string;
+    actor_id?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<AuditLogEntry[]> => {
+    const qs = new URLSearchParams();
+    if (params?.entity_type) qs.set("entity_type", params.entity_type);
+    if (params?.actor_id) qs.set("actor_id", params.actor_id);
+    if (params?.limit != null) qs.set("limit", String(params.limit));
+    if (params?.offset != null) qs.set("offset", String(params.offset));
+    const q = qs.toString();
+    return apiFetch<AuditLogEntry[]>(`/admin/audit-log${q ? `?${q}` : ""}`);
+  },
+};
+
 export const adminApi = {
   getOrg: () => apiFetch<OrgPublic>("/admin/org"),
   patchOrg: (name: string) =>

@@ -5,9 +5,11 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import func, select, text
+
+from api.shared.audit import audit_event
 
 from api.core.config import get_settings
 from api.core.db import system_session
@@ -76,6 +78,18 @@ class UsageStats(BaseModel):
     total_exports: int
     total_members: int
     daily_sessions: list[UsageStatDay]
+
+
+class AuditLogEntry(BaseModel):
+    id: int
+    actor_id: UUID | None
+    action: str
+    entity_type: str
+    entity_id: UUID
+    before: dict | None = None
+    after: dict | None = None
+    ip_hash: str | None = None
+    at: datetime
 
 
 # ── Org ───────────────────────────────────────────────────────────────────────
@@ -154,8 +168,18 @@ async def patch_member(
         if not row:
             raise HTTPException(status_code=404, detail="Member not found")
         m, u = row
+        old_role = m.role
         m.role = payload.role
         await db.flush()
+        await audit_event(
+            db,
+            action="member.role_changed",
+            entity_type="organization_members",
+            entity_id=user_id,
+            actor_id=auth.user_id,
+            before={"role": old_role},
+            after={"role": payload.role},
+        )
         return OrgMemberPublic(
             user_id=u.id,
             email=u.email,
@@ -188,6 +212,15 @@ async def deactivate_member(
             raise HTTPException(status_code=404, detail="Member not found in your organization")
         user.is_active = False
         await db.flush()
+        await audit_event(
+            db,
+            action="member.deactivated",
+            entity_type="users",
+            entity_id=user_id,
+            actor_id=auth.user_id,
+            before={"is_active": True},
+            after={"is_active": False},
+        )
 
 
 # ── Invitations ───────────────────────────────────────────────────────────────
@@ -257,6 +290,14 @@ async def create_invitation(
             },
         )
         inv = dict(row.mappings().first())
+        await audit_event(
+            db,
+            action="invitation.created",
+            entity_type="user_invitations",
+            entity_id=inv["id"],
+            actor_id=auth.user_id,
+            after={"email": inv["email"], "role": inv["role"]},
+        )
 
     settings = get_settings()
     invite_url = f"{settings.app_base_url}/invite?token={inv['token']}"
@@ -299,6 +340,13 @@ async def revoke_invitation(
         )
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="Invitation not found or already accepted")
+        await audit_event(
+            db,
+            action="invitation.revoked",
+            entity_type="user_invitations",
+            entity_id=invitation_id,
+            actor_id=auth.user_id,
+        )
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────
@@ -367,6 +415,40 @@ async def get_stats(
             total_members=c["total_members"] or 0,
             daily_sessions=daily_sessions,
         )
+
+
+# ── Audit log ────────────────────────────────────────────────────────────────
+
+@router.get("/audit-log", response_model=list[AuditLogEntry])
+async def list_audit_log(
+    entity_type: str | None = None,
+    actor_id: UUID | None = None,
+    limit: int = Query(default=100, le=500),
+    offset: int = Query(default=0, ge=0),
+    auth: AuthContext = Depends(require_role("admin")),
+) -> list[AuditLogEntry]:
+    async with system_session() as db:
+        rows = await db.execute(
+            text("""
+                SELECT al.id, al.actor_id, al.action, al.entity_type, al.entity_id,
+                       al.before, al.after, al.ip_hash, al.at
+                FROM audit_log al
+                JOIN organization_members om ON om.user_id = al.actor_id
+                WHERE om.organization_id = :org_id
+                  AND (:entity_type IS NULL OR al.entity_type = :entity_type)
+                  AND (:actor_id IS NULL OR al.actor_id = :actor_id::uuid)
+                ORDER BY al.at DESC
+                LIMIT :limit OFFSET :offset
+            """),
+            {
+                "org_id": str(auth.org_id),
+                "entity_type": entity_type,
+                "actor_id": str(actor_id) if actor_id else None,
+                "limit": limit,
+                "offset": offset,
+            },
+        )
+        return [AuditLogEntry(**dict(r)) for r in rows.mappings()]
 
 
 # ── Email helper ──────────────────────────────────────────────────────────────
