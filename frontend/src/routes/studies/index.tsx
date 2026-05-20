@@ -61,6 +61,9 @@ function StudiesPage() {
           <Link to="/panelists" style={s.navLink}>Panelists</Link>
           <Link to="/lexicons" style={s.navLink}>Lexicons</Link>
           <Link to="/report-templates" style={s.navLink}>Templates</Link>
+          {user?.role === "admin" && (
+            <Link to="/admin" style={s.navLink}>Admin</Link>
+          )}
           <NotificationBell />
           <button onClick={logout} style={s.btnGhost}>Sign out</button>
           <button onClick={() => setShowCompare(true)} style={s.btnGhost}>

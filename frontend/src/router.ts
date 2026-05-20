@@ -9,10 +9,13 @@ import { studyEditorRoute } from "./routes/studies/$studyId";
 import { panelistsRoute } from "./routes/panelists";
 import { lexiconsRoute } from "./routes/lexicons";
 import { reportTemplatesRoute } from "./routes/report-templates";
+import { adminRoute } from "./routes/admin";
+import { inviteRoute } from "./routes/invite";
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  inviteRoute,
   authenticatedRoute.addChildren([
     dashboardRoute,
     studiesIndexRoute,
@@ -20,6 +23,7 @@ const routeTree = rootRoute.addChildren([
     panelistsRoute,
     lexiconsRoute,
     reportTemplatesRoute,
+    adminRoute,
   ]),
 ]);
 

@@ -9,6 +9,12 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class AcceptInviteRequest(BaseModel):
+    token: UUID
+    full_name: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=8)
+
+
 class OrgMembership(BaseModel):
     id: UUID
     name: str

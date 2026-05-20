@@ -693,3 +693,116 @@ export const comparisonApi = {
   compare: (data: CompareRequest) =>
     apiFetch<CompareResult>("/compare", { method: "POST", body: JSON.stringify(data) }),
 };
+
+// ── Admin API ─────────────────────────────────────────────────────────────────
+
+export interface OrgPublic {
+  id: string;
+  name: string;
+  slug: string;
+  created_at: string;
+}
+
+export interface OrgMemberPublic {
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  joined_at: string;
+  last_login_at: string | null;
+}
+
+export interface UserInvitationPublic {
+  id: string;
+  email: string;
+  role: string;
+  invited_by: string | null;
+  created_at: string;
+  expires_at: string;
+  accepted_at: string | null;
+}
+
+export interface UserInvitationCreate {
+  email: string;
+  role: string;
+}
+
+export interface UsageStatDay {
+  date: string;
+  sessions: number;
+}
+
+export interface UsageStats {
+  total_studies: number;
+  total_panelists: number;
+  total_sessions: number;
+  sessions_last_30d: number;
+  total_analyses: number;
+  total_exports: number;
+  total_members: number;
+  daily_sessions: UsageStatDay[];
+}
+
+export const adminApi = {
+  getOrg: () => apiFetch<OrgPublic>("/admin/org"),
+  patchOrg: (name: string) =>
+    apiFetch<OrgPublic>("/admin/org", { method: "PATCH", body: JSON.stringify({ name }) }),
+
+  listMembers: () => apiFetch<OrgMemberPublic[]>("/admin/members"),
+  patchMember: (userId: string, role: string) =>
+    apiFetch<OrgMemberPublic>(`/admin/members/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }),
+  deactivateMember: (userId: string) =>
+    apiFetch<void>(`/admin/members/${userId}`, { method: "DELETE" }),
+
+  listInvitations: () => apiFetch<UserInvitationPublic[]>("/admin/invitations"),
+  createInvitation: (data: UserInvitationCreate) =>
+    apiFetch<UserInvitationPublic>("/admin/invitations", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  revokeInvitation: (id: string) =>
+    apiFetch<void>(`/admin/invitations/${id}`, { method: "DELETE" }),
+
+  getStats: () => apiFetch<UsageStats>("/admin/stats"),
+};
+
+// ── Accept Invite (public, no auth) ──────────────────────────────────────────
+
+export interface AcceptInviteRequest {
+  token: string;
+  full_name: string;
+  password: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  expires_at: string;
+  user: {
+    id: string;
+    email: string;
+    full_name: string;
+    role: string;
+    locale: string;
+    organizations: { id: string; name: string; slug: string; role: string }[];
+  };
+}
+
+export async function acceptInvite(data: AcceptInviteRequest): Promise<AuthResponse> {
+  const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api/v1";
+  const res = await fetch(`${BASE}/auth/accept-invite`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? `${res.status} ${res.statusText}`);
+  }
+  return res.json() as Promise<AuthResponse>;
+}

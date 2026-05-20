@@ -37,6 +37,7 @@ from api.modules.notifications.router import router as notifications_router
 from api.modules.docs_router import router as docs_router
 from api.modules.exports.schedule_report_router import router as schedule_report_router
 from api.modules.analytics.comparison_router import router as comparison_router
+from api.modules.admin.router import router as admin_router
 
 
 @asynccontextmanager
@@ -115,6 +116,7 @@ _OPENAPI_TAGS = [
     {"name": "Run",              "description": "Panelist-facing evaluation session API (used by the runner PWA)"},
     {"name": "Portal",           "description": "Panelist self-service portal (invitation acceptance, session history)"},
     {"name": "Docs",             "description": "Developer documentation and cookbook"},
+    {"name": "Admin",            "description": "Organization admin: member management, invitations, usage statistics"},
 ]
 
 
@@ -167,6 +169,7 @@ def create_app() -> FastAPI:
     app.include_router(notifications_router, prefix="/api/v1")
     app.include_router(schedule_report_router, prefix="/api/v1")
     app.include_router(comparison_router, prefix="/api/v1")
+    app.include_router(admin_router, prefix="/api/v1")
     app.include_router(docs_router, prefix="/api/v1")
 
     Instrumentator().instrument(app).expose(app)

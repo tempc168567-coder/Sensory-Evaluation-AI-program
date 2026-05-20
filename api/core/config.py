@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Runner public URL (used in invitation emails)
     runner_base_url: str = Field(default="http://localhost/run")
 
+    # Base URL for the admin frontend (used in user invitation emails)
+    app_base_url: str = Field(default="http://localhost")
+
 
 @lru_cache
 def get_settings() -> Settings:
