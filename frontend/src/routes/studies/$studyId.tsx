@@ -2055,14 +2055,33 @@ function AnalyticsSection({
     hedonicQuestionCode: "",
     nComponents: "2",
     attributeCodes: "",
+    // MFA
+    mfaBlocks: "Panel A: q1, q2\nPanel B: q3, q4",
+    // Preference mapping
+    qdaQuestionCodes: "",
+    prefmapModel: "vector",
   });
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const DISC_METHODS = ["binomial_discrimination", "dprime_thurstonian"];
   const BIPLOT_METHODS = ["spider_plot", "pca"];
-  const isJar = form.method === "jar_penalty";
-  const isCA = form.method === "correspondence_analysis";
+  const isJar    = form.method === "jar_penalty";
+  const isCA     = form.method === "correspondence_analysis";
   const isBiplot = BIPLOT_METHODS.includes(form.method);
+  const isMfa    = form.method === "mfa";
+  const isPrefmap = form.method === "preference_mapping";
+
+  function parseMfaBlocks(text: string): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    for (const line of text.split("\n")) {
+      const ci = line.indexOf(":");
+      if (ci < 0) continue;
+      const name = line.slice(0, ci).trim();
+      const codes = line.slice(ci + 1).split(",").map((s) => s.trim()).filter(Boolean);
+      if (name && codes.length > 0) out[name] = codes;
+    }
+    return out;
+  }
 
   const submitMutation = useMutation({
     mutationFn: () =>
@@ -2082,6 +2101,21 @@ function AnalyticsSection({
             ? {
                 jar_question_code: form.jarQuestionCode,
                 hedonic_question_code: form.hedonicQuestionCode,
+              }
+            : isMfa
+            ? {
+                blocks: parseMfaBlocks(form.mfaBlocks),
+                n_components: Number(form.nComponents),
+              }
+            : isPrefmap
+            ? {
+                qda_question_codes: form.qdaQuestionCodes
+                  .split(",").map((s) => s.trim()).filter(Boolean),
+                ...(form.hedonicQuestionCode
+                  ? { hedonic_question_code: form.hedonicQuestionCode }
+                  : {}),
+                model: form.prefmapModel,
+                n_components: Number(form.nComponents),
               }
             : isBiplot
             ? {
@@ -2211,7 +2245,7 @@ function AnalyticsSection({
             </label>
           </div>
 
-          {/* JAR penalty: two question codes */}
+          {/* Method-specific parameter inputs */}
           {isJar ? (
             <>
               <label style={s.label}>
@@ -2231,6 +2265,51 @@ function AnalyticsSection({
                   placeholder="e.g. overall_liking"
                   style={s.input}
                 />
+              </label>
+            </>
+          ) : isMfa ? (
+            <>
+              <label style={s.label}>
+                Blocks <span style={s.optional}>(one block per line: Block Name: q1, q2, q3)</span>
+                <textarea
+                  value={form.mfaBlocks}
+                  onChange={(e) => setForm((f) => ({ ...f, mfaBlocks: e.target.value }))}
+                  rows={4}
+                  placeholder={"Panel A: sweetness, bitterness, umami\nPanel B: fruity, floral, herbal"}
+                  style={{ ...s.input, fontFamily: "monospace", fontSize: "0.8rem", resize: "vertical" }}
+                />
+              </label>
+            </>
+          ) : isPrefmap ? (
+            <>
+              <label style={s.label}>
+                QDA attribute question codes <span style={s.optional}>(comma-separated; blank = all numeric)</span>
+                <input
+                  value={form.qdaQuestionCodes}
+                  onChange={(e) => setForm((f) => ({ ...f, qdaQuestionCodes: e.target.value }))}
+                  placeholder="e.g. sweetness, bitterness, fruity"
+                  style={s.input}
+                />
+              </label>
+              <label style={s.label}>
+                Consumer hedonic question code <span style={s.optional}>(blank = all numeric)</span>
+                <input
+                  value={form.hedonicQuestionCode}
+                  onChange={(e) => setForm((f) => ({ ...f, hedonicQuestionCode: e.target.value }))}
+                  placeholder="e.g. overall_liking"
+                  style={s.input}
+                />
+              </label>
+              <label style={s.label}>
+                Model
+                <select
+                  value={form.prefmapModel}
+                  onChange={(e) => setForm((f) => ({ ...f, prefmapModel: e.target.value }))}
+                  style={s.input}
+                >
+                  <option value="vector">Vector (linear)</option>
+                  <option value="ideal">Ideal-point (quadratic)</option>
+                </select>
               </label>
             </>
           ) : isBiplot ? (
@@ -2255,8 +2334,8 @@ function AnalyticsSection({
             </label>
           )}
 
-          {/* Correspondence analysis or PCA: n_components */}
-          {(isCA || form.method === "pca") && (
+          {/* n_components for CA, PCA, MFA, preference mapping */}
+          {(isCA || form.method === "pca" || isMfa || isPrefmap) && (
             <label style={s.label}>
               Components
               <input
