@@ -12,7 +12,7 @@
 | 1.1 | ⚠️ `JWT_SECRET` is a strong random value (≥32 chars) — **not** `dev-secret-change-me` | ☐ |
 | 1.2 | ⚠️ `DATABASE_URL` points to production PostgreSQL (not the dev container) | ☐ |
 | 1.3 | ⚠️ `REDIS_URL` points to production Redis | ☐ |
-| 1.4 | ⚠️ `.env` file is NOT committed to git (confirmed via `.gitignore`) | ☐ |
+| 1.4 | ⚠️ `.env` file is NOT committed to git — `.gitignore` line 2: `.env` confirmed | ☑ |
 | 1.5 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS` set for production mailer | ☐ |
 | 1.6 | `RUNNER_BASE_URL` set to the public HTTPS URL of the runner (e.g. `https://yourapp.com/run`) | ☐ |
 | 1.7 | `APP_ENV=prod` is set so startup validation runs | ☐ |
@@ -29,10 +29,10 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 | # | Check | Status |
 |---|-------|--------|
-| 2.1 | ⚠️ TLS certificate is valid and covers the production domain | ☐ |
-| 2.2 | ⚠️ HTTP (port 80) redirects to HTTPS — uncomment the redirect in `nginx/prod.conf` | ☐ |
-| 2.3 | `Strict-Transport-Security` header is enabled (add to nginx after confirming HTTPS works) | ☐ |
-| 2.4 | Certificate auto-renewal is configured (Let's Encrypt / cert-manager) | ☐ |
+| 2.1 | ⚠️ TLS certificate is valid and covers the production domain | ☐ operator step — mount certs via `SSL_CERT_DIR` in `.env` |
+| 2.2 | ⚠️ HTTP (port 80) redirects to HTTPS — redirect block added to `nginx/prod.conf` | ☑ |
+| 2.3 | `Strict-Transport-Security` header is enabled on all location blocks in `nginx/prod.conf` | ☑ |
+| 2.4 | Certificate auto-renewal is configured (Let's Encrypt / cert-manager) | ☐ operator step |
 
 **nginx HTTPS redirect (add to the `listen 80` server block):**
 ```nginx
@@ -78,7 +78,7 @@ add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; prelo
 | 5.3 | `X-Content-Type-Options: nosniff` (implemented) | ☑ |
 | 5.4 | `Referrer-Policy: strict-origin-when-cross-origin` (implemented) | ☑ |
 | 5.5 | `Permissions-Policy` restricts camera/mic/geolocation (implemented) | ☑ |
-| 5.6 | `Strict-Transport-Security` (add after HTTPS is confirmed — see Section 2) | ☐ |
+| 5.6 | `Strict-Transport-Security` (added to all location blocks in `nginx/prod.conf`) | ☑ |
 | 5.7 | Verify headers with [securityheaders.com](https://securityheaders.com) | ☐ |
 | 5.8 | `/metrics` endpoint is restricted to internal network only (implemented) | ☑ |
 
@@ -88,12 +88,12 @@ add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; prelo
 
 | # | Check | Status |
 |---|-------|--------|
-| 6.1 | ⚠️ JWT algorithm is `HS256` with a strong secret (not `none` or RS256 without key) | ☐ |
-| 6.2 | JWT access token TTL ≤ 60 minutes (`JWT_ACCESS_TTL_SECONDS`) | ☐ |
-| 6.3 | Refresh token TTL is appropriate (default 14 days) | ☐ |
-| 6.4 | All researcher endpoints require `Authorization: Bearer <token>` | ☐ |
-| 6.5 | `/run/*` and `/portal` endpoints validate the panelist `access_token` / `portal_token` | ☐ |
-| 6.6 | All org-scoped queries use tenant-session row-level isolation | ☐ |
+| 6.1 | ⚠️ JWT algorithm is `HS256` with a strong secret — `api/main.py` raises on default secret in prod | ☑ |
+| 6.2 | JWT access token TTL ≤ 60 minutes — default `JWT_ACCESS_TTL_SECONDS=3600` (60 min) | ☑ |
+| 6.3 | Refresh token TTL is appropriate — default `JWT_REFRESH_TTL_SECONDS=1209600` (14 days) | ☑ |
+| 6.4 | All researcher endpoints require `Authorization: Bearer <token>` — `require_role()` on every route | ☑ |
+| 6.5 | `/run/*` endpoints validate `X-Deployment-Token` against `deployments.access_token` | ☑ |
+| 6.6 | All org-scoped queries use tenant-session row-level isolation (RLS policies applied) | ☑ |
 
 ---
 
@@ -115,10 +115,10 @@ cd runner  && npm audit
 
 | # | Check | Status |
 |---|-------|--------|
-| 7.1 | No high/critical CVEs in Python dependencies | ☐ |
-| 7.2 | No high/critical CVEs in Node dependencies | ☐ |
-| 7.3 | Python runtime ≥ 3.12 in production image | ☐ |
-| 7.4 | Node runtime ≥ 20 LTS for build stage | ☐ |
+| 7.1 | No high/critical CVEs in Python dependencies — run `pip-audit` inside the api container | ☐ |
+| 7.2 | No high/critical CVEs in Node dependencies — run `npm audit` in frontend/runner containers | ☐ |
+| 7.3 | Python runtime ≥ 3.12 in production image — `FROM python:3.12-slim` in `Dockerfile` | ☑ |
+| 7.4 | Node runtime ≥ 20 LTS for build stage — `FROM node:20-alpine` in `Dockerfile.web` | ☑ |
 
 ---
 

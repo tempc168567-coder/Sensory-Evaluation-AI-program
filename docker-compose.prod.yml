@@ -115,7 +115,14 @@ services:
       dockerfile: Dockerfile.web
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-80}:80"
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Mount TLS certificates — generate with Let's Encrypt / certbot:
+      #   certbot certonly --standalone -d yourapp.com
+      #   Then set: SSL_CERT_DIR=/etc/letsencrypt/live/yourapp.com
+      - ${SSL_CERT_DIR:?SSL_CERT_DIR is required for HTTPS}/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
+      - ${SSL_CERT_DIR:?SSL_CERT_DIR is required for HTTPS}/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
     depends_on:
       api: { condition: service_healthy }
 
@@ -140,7 +147,7 @@ services:
   # ── Observability ─────────────────────────────────────────────────────────────
 
   postgres-exporter:
-    image: prom/postgres-exporter:v0.15.0
+    image: prometheuscommunity/postgres-exporter:v0.15.0
     restart: unless-stopped
     environment:
       DATA_SOURCE_NAME: "postgresql://${DB_USER:-sensory}:${DB_PASSWORD:?DB_PASSWORD is required}@db:5432/${DB_NAME:-sensory}?sslmode=disable"
