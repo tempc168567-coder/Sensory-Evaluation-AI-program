@@ -5,6 +5,7 @@ import { authenticatedRoute } from "./_authenticated";
 import {
   panelistsApi,
   panelsApi,
+  type AnonymizeResponse,
   type BulkTagRequest,
   type ImportJobPublic,
   type MemberPublic,
@@ -176,13 +177,17 @@ function PanelistsTab() {
                 <span key={tag} style={s.tagPill}>{tag}</span>
               ))}
             </span>
-            <span style={{
-              ...s.badge,
-              background: p.is_active ? "#dcfce7" : "#f3f4f6",
-              color: p.is_active ? "#166534" : "#6b7280",
-            }}>
-              {p.is_active ? "Active" : "Inactive"}
-            </span>
+            {p.anonymized_at ? (
+              <span style={{ ...s.badge, background: "#fef3c7", color: "#92400e" }}>Anonymized</span>
+            ) : (
+              <span style={{
+                ...s.badge,
+                background: p.is_active ? "#dcfce7" : "#f3f4f6",
+                color: p.is_active ? "#166534" : "#6b7280",
+              }}>
+                {p.is_active ? "Active" : "Inactive"}
+              </span>
+            )}
             <span style={s.chevron}>{expandedId === p.id ? "▲" : "▼"}</span>
           </div>
 
@@ -369,6 +374,9 @@ function PanelistEditPanel({
     is_active: panelist.is_active,
   });
   const [error, setError] = useState<string | null>(null);
+  const [anonymizeResult, setAnonymizeResult] = useState<AnonymizeResponse | null>(null);
+
+  const isAnonymized = !!panelist.anonymized_at;
 
   const updateMutation = useMutation({
     mutationFn: () =>
@@ -382,65 +390,128 @@ function PanelistEditPanel({
     onError: (err: unknown) => setError(err instanceof Error ? err.message : "Update failed."),
   });
 
+  const anonymizeMutation = useMutation({
+    mutationFn: () => panelistsApi.anonymize(panelist.id),
+    onSuccess: (result) => {
+      setAnonymizeResult(result);
+      onUpdated();
+    },
+    onError: (err: unknown) => setError(err instanceof Error ? err.message : "Anonymization failed."),
+  });
+
+  function handleAnonymize() {
+    if (!confirm(
+      "GDPR Anonymization — irreversible\n\n" +
+      "This will permanently erase all PII for this panelist:\n" +
+      "name, email, phone, demographics, consent records.\n\n" +
+      "Response data is preserved with the panelist ID intact.\n\n" +
+      "Continue?"
+    )) return;
+    setError(null);
+    anonymizeMutation.mutate();
+  }
+
+  if (anonymizeResult) {
+    return (
+      <div style={s.editPanel}>
+        <p style={{ margin: "0 0 0.75rem", fontWeight: 600, color: "#065f46" }}>
+          Panelist anonymized successfully.
+        </p>
+        <ul style={{ margin: "0 0 1rem", paddingLeft: "1.25rem", fontSize: "0.875rem", color: "#374151" }}>
+          <li>Anonymized at: {new Date(anonymizeResult.anonymized_at).toLocaleString()}</li>
+          <li>Notifications deleted: {anonymizeResult.notifications_deleted}</li>
+          <li>Invitations deleted: {anonymizeResult.invitations_deleted}</li>
+          <li>Schedule slots cancelled: {anonymizeResult.slots_cancelled}</li>
+        </ul>
+        <button onClick={onClose} style={s.btnGhost}>Close</button>
+      </div>
+    );
+  }
+
   return (
     <div style={s.editPanel}>
-      <div style={s.editGrid}>
-        <label style={s.label}>
-          Display name
-          <input
-            value={form.display_name}
-            onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))}
-            style={s.input}
-          />
-        </label>
-        <label style={s.label}>
-          Email
-          <input
-            type="email"
-            value={form.email}
-            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-            style={s.input}
-          />
-        </label>
-        <label style={s.label}>
-          Phone
-          <input
-            value={form.phone}
-            onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-            style={s.input}
-          />
-        </label>
-        <label style={{ ...s.checkLabel, alignSelf: "flex-end", paddingBottom: "0.5rem" }}>
-          <input
-            type="checkbox"
-            checked={form.is_active}
-            onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-          />
-          Active
-        </label>
-      </div>
-      {error && <p style={s.error}>{error}</p>}
-      <div style={{ display: "flex", gap: 8, marginTop: "0.75rem", flexWrap: "wrap" }}>
-        <button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} style={s.btnPrimary}>
-          {updateMutation.isPending ? "Saving…" : "Save"}
-        </button>
-        <button onClick={onClose} style={s.btnGhost}>Cancel</button>
-        {panelist.portal_token && (
-          <button
-            onClick={() => {
-              const url = `${window.location.origin}/run?portal=${panelist.portal_token}`;
-              navigator.clipboard.writeText(url).catch(() => {});
-            }}
-            style={s.btnGhost}
-            title="Copy panelist self-service portal link to clipboard"
-          >
-            Copy Portal Link
-          </button>
-        )}
-        <button onClick={onDelete} style={{ ...s.btnGhost, color: "#dc2626", borderColor: "#fca5a5", marginLeft: "auto" }}>
-          Delete
-        </button>
-      </div>
+      {isAnonymized && (
+        <div style={s.anonymizedBanner}>
+          This panelist was anonymized on {new Date(panelist.anonymized_at!).toLocaleDateString()}.
+          All PII has been erased. Response data is preserved.
+        </div>
+      )}
+
+      {!isAnonymized && (
+        <>
+          <div style={s.editGrid}>
+            <label style={s.label}>
+              Display name
+              <input
+                value={form.display_name}
+                onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))}
+                style={s.input}
+              />
+            </label>
+            <label style={s.label}>
+              Email
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                style={s.input}
+              />
+            </label>
+            <label style={s.label}>
+              Phone
+              <input
+                value={form.phone}
+                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                style={s.input}
+              />
+            </label>
+            <label style={{ ...s.checkLabel, alignSelf: "flex-end", paddingBottom: "0.5rem" }}>
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+              />
+              Active
+            </label>
+          </div>
+          {error && <p style={s.error}>{error}</p>}
+          <div style={{ display: "flex", gap: 8, marginTop: "0.75rem", flexWrap: "wrap" }}>
+            <button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} style={s.btnPrimary}>
+              {updateMutation.isPending ? "Saving…" : "Save"}
+            </button>
+            <button onClick={onClose} style={s.btnGhost}>Cancel</button>
+            {panelist.portal_token && (
+              <button
+                onClick={() => {
+                  const url = `${window.location.origin}/run?portal=${panelist.portal_token}`;
+                  navigator.clipboard.writeText(url).catch(() => {});
+                }}
+                style={s.btnGhost}
+                title="Copy panelist self-service portal link to clipboard"
+              >
+                Copy Portal Link
+              </button>
+            )}
+            <button
+              onClick={handleAnonymize}
+              disabled={anonymizeMutation.isPending}
+              style={{ ...s.btnGhost, color: "#b45309", borderColor: "#fcd34d", marginLeft: "auto" }}
+              title="GDPR right-to-erasure: permanently erase all PII"
+            >
+              {anonymizeMutation.isPending ? "Anonymizing…" : "Anonymize (GDPR)"}
+            </button>
+            <button onClick={onDelete} style={{ ...s.btnGhost, color: "#dc2626", borderColor: "#fca5a5" }}>
+              Delete
+            </button>
+          </div>
+        </>
+      )}
+
+      {isAnonymized && (
+        <div style={{ display: "flex", gap: 8, marginTop: "0.75rem" }}>
+          <button onClick={onClose} style={s.btnGhost}>Close</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -747,6 +818,7 @@ const s = {
   badge: { background: "#f3f4f6", color: "#374151", padding: "0.15rem 0.5rem", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" as const },
   chevron: { color: "#9ca3af", fontSize: "0.7rem", flexShrink: 0 },
   editPanel: { background: "#f8fafc", border: "1px solid #e0f2fe", borderRadius: 6, padding: "1rem 1.25rem", margin: "0.25rem 0 0.5rem" },
+  anonymizedBanner: { background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: 6, padding: "0.625rem 1rem", marginBottom: "0.75rem", fontSize: "0.875rem", color: "#92400e" },
   editGrid: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: "0.75rem", alignItems: "start" },
   panelCard: { border: "1px solid #e5e7eb", borderRadius: 8, padding: "0.875rem 1rem", marginBottom: "0.75rem" },
   membersPanel: { marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid #f3f4f6" },

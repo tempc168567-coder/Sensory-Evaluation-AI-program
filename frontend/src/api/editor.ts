@@ -278,6 +278,7 @@ export interface PanelistPublic {
   tags: string[];
   portal_token: string | null;
   created_at: string;
+  anonymized_at: string | null;
 }
 
 export interface PanelistUpdate {
@@ -319,6 +320,14 @@ export interface BulkTagResult {
   tags_removed: string[];
 }
 
+export interface AnonymizeResponse {
+  panelist_id: string;
+  anonymized_at: string;
+  notifications_deleted: number;
+  invitations_deleted: number;
+  slots_cancelled: number;
+}
+
 export const panelistsApi = {
   list: (q?: string, activeOnly?: boolean, tag?: string) => {
     const params = new URLSearchParams();
@@ -332,6 +341,7 @@ export const panelistsApi = {
   update: (id: string, data: PanelistUpdate) =>
     apiFetch<PanelistPublic>(`/panelists/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   delete: (id: string) => apiFetch<void>(`/panelists/${id}`, { method: "DELETE" }),
+  anonymize: (id: string) => apiFetch<AnonymizeResponse>(`/panelists/${id}/anonymize`, { method: "POST" }),
   listImports: () => apiFetch<ImportJobPublic[]>(`/panelists/import`),
   getImport: (jobId: string) => apiFetch<ImportJobPublic>(`/panelists/import/${jobId}`),
   listTags: () => apiFetch<string[]>("/panelists/tags"),
