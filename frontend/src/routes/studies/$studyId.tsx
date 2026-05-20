@@ -285,6 +285,8 @@ const TRANSLATION_LOCALES = [
   { code: "de", label: "Deutsch" },
 ];
 
+const DISC_CONFIG_TYPES = new Set(["triangle", "duo_trio", "tetrad", "two_afc", "three_afc"]);
+
 function QuestionRow({
   question,
   isDraft,
@@ -380,11 +382,11 @@ function QuestionRow({
         <span style={s.typeTag}>{question.type}</span>
         {isDraft && (
           <>
-            {question.type === "line_scale" && (
+            {(question.type === "line_scale" || DISC_CONFIG_TYPES.has(question.type)) && (
               <button
                 onClick={() => setShowConfig((v) => !v)}
                 style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
-                title="Edit scale config"
+                title="Edit question config"
               >
                 ⚙
               </button>
@@ -410,6 +412,15 @@ function QuestionRow({
 
       {showConfig && question.type === "line_scale" && (
         <LineScaleConfigEditor
+          question={question}
+          studyId={studyId}
+          versionNo={versionNo}
+          onSaved={() => { onUpdated(); setShowConfig(false); }}
+          onCancel={() => setShowConfig(false)}
+        />
+      )}
+      {showConfig && DISC_CONFIG_TYPES.has(question.type) && (
+        <DiscriminationConfigEditor
           question={question}
           studyId={studyId}
           versionNo={versionNo}
@@ -657,6 +668,167 @@ function LineScaleConfigEditor({
           {saving ? "Saving…" : "Save config"}
         </button>
         <button onClick={onCancel} style={{ ...sInline.btnGhost }}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Discrimination question config editor ─────────────────────────────────────
+
+function DiscriminationConfigEditor({
+  question,
+  studyId,
+  versionNo,
+  onSaved,
+  onCancel,
+}: {
+  question: QuestionPublic;
+  studyId: string;
+  versionNo: number;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const cfg = question.config as {
+    sample_pair?: string[];
+    reference_sample?: string;
+    test_samples?: string[];
+    reference_mode?: string;
+    criterion?: string;
+    mode?: string;
+  };
+
+  const { data: samples = [] } = useQuery({
+    queryKey: ["samples", studyId, versionNo],
+    queryFn: () => samplesApi.list(studyId, versionNo),
+  });
+
+  // Shared state — each field is only used by the types that need it
+  const [sampleA, setSampleA] = useState(cfg.sample_pair?.[0] ?? "");
+  const [sampleB, setSampleB] = useState(cfg.sample_pair?.[1] ?? "");
+  const [refSample, setRefSample] = useState(cfg.reference_sample ?? "");
+  const [testS0, setTestS0] = useState(cfg.test_samples?.[0] ?? "");
+  const [testS1, setTestS1] = useState(cfg.test_samples?.[1] ?? "");
+  const [referenceMode, setReferenceMode] = useState(cfg.reference_mode ?? "balanced");
+  const [criterion, setCriterion] = useState(cfg.criterion ?? "");
+  const [tetradMode, setTetradMode] = useState(cfg.mode ?? "unspecified");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    try {
+      let config: Record<string, unknown>;
+      const t = question.type;
+      if (t === "triangle") {
+        config = { sample_pair: [sampleA, sampleB] };
+      } else if (t === "duo_trio") {
+        config = { reference_sample: refSample, test_samples: [testS0, testS1], reference_mode: referenceMode };
+      } else if (t === "tetrad") {
+        config = { sample_pair: [sampleA, sampleB], mode: tetradMode };
+      } else {
+        // two_afc | three_afc
+        config = { sample_pair: [sampleA, sampleB], criterion };
+      }
+      await questionsApi.patch(studyId, versionNo, question.id, { config });
+      onSaved();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Save failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const sampleOptions = samples.map((s) => (
+    <option key={s.id} value={s.id}>{s.internal_code}{s.default_blind_code ? ` (${s.default_blind_code})` : ""}</option>
+  ));
+  const emptyOpt = <option value="">— select —</option>;
+
+  return (
+    <div style={{ padding: "0.75rem 1rem", background: "#f0fdf4", borderBottom: "1px solid #bbf7d0" }}>
+      <p style={{ margin: "0 0 0.75rem", fontSize: "0.78rem", fontWeight: 700, color: "#15803d" }}>
+        {question.type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} Config
+      </p>
+
+      {question.type === "duo_trio" ? (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: "0.6rem", marginBottom: "0.75rem", alignItems: "end" }}>
+          <label style={sInline.label}>
+            Reference sample
+            <select value={refSample} onChange={(e) => setRefSample(e.target.value)} style={sInline.input}>
+              {emptyOpt}{sampleOptions}
+            </select>
+          </label>
+          <label style={sInline.label}>
+            Test sample A
+            <select value={testS0} onChange={(e) => setTestS0(e.target.value)} style={sInline.input}>
+              {emptyOpt}{sampleOptions}
+            </select>
+          </label>
+          <label style={sInline.label}>
+            Test sample B
+            <select value={testS1} onChange={(e) => setTestS1(e.target.value)} style={sInline.input}>
+              {emptyOpt}{sampleOptions}
+            </select>
+          </label>
+          <label style={sInline.label}>
+            Reference mode
+            <select value={referenceMode} onChange={(e) => setReferenceMode(e.target.value)} style={sInline.input}>
+              <option value="balanced">balanced</option>
+              <option value="constant">constant</option>
+            </select>
+          </label>
+        </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "0.75rem" }}>
+          <label style={sInline.label}>
+            {question.type === "two_afc" ? "Target sample" : "Sample A"}
+            <select value={sampleA} onChange={(e) => setSampleA(e.target.value)} style={sInline.input}>
+              {emptyOpt}{sampleOptions}
+            </select>
+          </label>
+          <label style={sInline.label}>
+            {question.type === "two_afc" ? "Reference sample" : "Sample B"}
+            <select value={sampleB} onChange={(e) => setSampleB(e.target.value)} style={sInline.input}>
+              {emptyOpt}{sampleOptions}
+            </select>
+          </label>
+        </div>
+      )}
+
+      {(question.type === "two_afc" || question.type === "three_afc") && (
+        <label style={{ ...sInline.label, marginBottom: "0.75rem" }}>
+          Criterion (e.g. "sweeter", "more intense")
+          <input
+            value={criterion}
+            onChange={(e) => setCriterion(e.target.value)}
+            placeholder="sweeter"
+            style={sInline.input}
+          />
+        </label>
+      )}
+
+      {question.type === "tetrad" && (
+        <label style={{ ...sInline.label, marginBottom: "0.75rem", maxWidth: 200 }}>
+          Mode
+          <select value={tetradMode} onChange={(e) => setTetradMode(e.target.value)} style={sInline.input}>
+            <option value="unspecified">unspecified</option>
+            <option value="specified">specified</option>
+          </select>
+        </label>
+      )}
+
+      {samples.length === 0 && (
+        <p style={{ fontSize: "0.78rem", color: "#92400e", background: "#fef3c7", padding: "0.4rem 0.6rem", borderRadius: 4, marginBottom: "0.75rem" }}>
+          No samples added to this study version yet. Add samples in the Samples section first.
+        </p>
+      )}
+
+      {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.3rem 0" }}>{error}</p>}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={handleSave} disabled={saving} style={sInline.btnPrimary}>
+          {saving ? "Saving…" : "Save config"}
+        </button>
+        <button onClick={onCancel} style={sInline.btnGhost}>Cancel</button>
       </div>
     </div>
   );
