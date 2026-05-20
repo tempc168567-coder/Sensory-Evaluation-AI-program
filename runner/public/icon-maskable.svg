@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <!-- Full bleed background (no rounded corners) — safe zone is 80% = 154×154 centred -->
+  <rect width="192" height="192" fill="#2563eb"/>
+  <!-- "S" centred within the safe zone (content inset ~19 px from each edge) -->
+  <text x="96" y="128" font-family="system-ui,sans-serif" font-size="96" font-weight="700"
+        text-anchor="middle" fill="#ffffff">S</text>
+</svg>

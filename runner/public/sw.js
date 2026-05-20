@@ -3,16 +3,20 @@
  *
  * Caching strategy:
  *   /run/assets/*   → cache-first  (content-hashed, safe to cache forever)
- *   /run/* navigate → network-first, fallback to cached app shell
+ *   /run/* navigate → network-first, fallback to cached app shell or offline.html
  *   everything else → network-only
  *
  * Background Sync:
  *   Tag "outbox-sync" drains the IndexedDB outbox even when the tab is closed.
- *   Bump CACHE_NAME when the app shell changes.
+ *
+ * Updates:
+ *   skipWaiting() is called on install so new versions activate immediately.
+ *   The app shell also responds to a "skip-waiting" postMessage (belt-and-braces).
+ *   Bump CACHE_NAME whenever the app shell content changes.
  */
 
-const CACHE_NAME = "sensory-runner-v2";
-const APP_SHELL  = ["/run/", "/run/index.html"];
+const CACHE_NAME = "sensory-runner-v3";
+const APP_SHELL  = ["/run/", "/run/index.html", "/run/offline.html"];
 const API_BASE   = self.location.origin + "/api/v1";
 
 // ── Install ───────────────────────────────────────────────────────────────────
@@ -39,6 +43,14 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// ── Message (skip-waiting from update banner) ─────────────────────────────────
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "skip-waiting") {
+    self.skipWaiting();
+  }
+});
+
 // ── Fetch ─────────────────────────────────────────────────────────────────────
 
 self.addEventListener("fetch", (event) => {
@@ -47,6 +59,7 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin !== self.location.origin || !url.pathname.startsWith("/run")) return;
 
+  // Cache-first for hashed assets (safe to cache indefinitely)
   if (url.pathname.includes("/assets/")) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -63,6 +76,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Network-first for navigation; fall back to app shell, then offline page
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
@@ -76,12 +90,19 @@ self.addEventListener("fetch", (event) => {
         .catch(() =>
           caches
             .match(request)
-            .then((hit) => hit || caches.match("/run/") || caches.match("/run/index.html")),
+            .then(
+              (hit) =>
+                hit ||
+                caches.match("/run/") ||
+                caches.match("/run/index.html") ||
+                caches.match("/run/offline.html"),
+            ),
         ),
     );
     return;
   }
 
+  // Network-first for everything else within /run (manifest, icons, etc.)
   event.respondWith(
     fetch(request)
       .then((response) => {

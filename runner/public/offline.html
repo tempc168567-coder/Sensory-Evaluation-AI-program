@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sensory Evaluation — Offline</title>
+  <meta name="theme-color" content="#2563eb"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 1.5rem;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f8fafc;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .card {
+      background: #fff; border-radius: 16px;
+      padding: 2rem 1.75rem 2.5rem;
+      width: 100%; max-width: 420px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.09);
+      text-align: center;
+    }
+    .logo {
+      font-size: 0.75rem; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: #9ca3af; margin-bottom: 1.5rem;
+    }
+    .icon {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: #fef3c7; color: #92400e;
+      font-size: 2rem;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 1.5rem;
+    }
+    h1 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 700; color: #111827; }
+    p  { margin: 0 0 1.75rem; color: #6b7280; font-size: 0.95rem; line-height: 1.55; }
+    .btn {
+      display: block; width: 100%;
+      padding: 0.75rem; border: none; border-radius: 8px;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+      background: #2563eb; color: #fff;
+    }
+    .btn:active { background: #1d4ed8; }
+    .note {
+      margin-top: 1.25rem; font-size: 0.8rem; color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">Sensory Platform</div>
+    <div class="icon">⚡</div>
+    <h1>You're offline</h1>
+    <p>
+      No network connection detected.<br/>
+      Any responses already submitted during this session are
+      saved locally and will sync automatically when you reconnect.
+    </p>
+    <button class="btn" onclick="location.reload()">Try again</button>
+    <p class="note">The app will reload automatically once connectivity is restored.</p>
+  </div>
+  <script>
+    // Auto-reload when connectivity returns
+    window.addEventListener("online", () => location.reload());
+  </script>
+</body>
+</html>

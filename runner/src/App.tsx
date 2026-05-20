@@ -522,6 +522,11 @@ export default function App() {
             >
               {loading ? t(locale, "starting") : t(locale, "agree_begin")}
             </button>
+            {installPrompt && (
+              <button onClick={handleInstall} style={s.btnInstall}>
+                Add to Home Screen
+              </button>
+            )}
           </div>
         </Shell>
       </LocaleCtx.Provider>
@@ -553,6 +558,11 @@ export default function App() {
                 {loading ? t(locale, "starting") : t(locale, "start_evaluation")}
               </button>
             </form>
+            {installPrompt && (
+              <button onClick={handleInstall} style={s.btnInstall}>
+                Add to Home Screen
+              </button>
+            )}
           </div>
         </Shell>
       </LocaleCtx.Provider>
@@ -2177,6 +2187,19 @@ const s = {
     borderRadius: 8,
     fontSize: "0.95rem",
     fontWeight: 600,
+    cursor: "pointer",
+  },
+  btnInstall: {
+    display: "block",
+    width: "100%",
+    marginTop: "0.75rem",
+    padding: "0.6rem",
+    background: "transparent",
+    color: "#6b7280",
+    border: "1px solid #e5e7eb",
+    borderRadius: 8,
+    fontSize: "0.875rem",
+    fontWeight: 500,
     cursor: "pointer",
   },
   consentBox: {
