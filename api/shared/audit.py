@@ -40,7 +40,7 @@ async def audit_event(
             "INSERT INTO audit_log"
             "(actor_id, action, entity_type, entity_id, before, after, ip_hash) "
             "VALUES (:actor_id, :action, :entity_type, :entity_id, "
-            ":before::jsonb, :after::jsonb, :ip_hash)"
+            "CAST(:before AS jsonb), CAST(:after AS jsonb), :ip_hash)"
         ),
         {
             "actor_id": actor_id,

@@ -15,7 +15,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute(sa.text("""
-        CREATE TABLE panelist_import_jobs (
+        CREATE TABLE IF NOT EXISTS panelist_import_jobs (
           id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           organization_id UUID NOT NULL REFERENCES organizations(id),
           status          TEXT NOT NULL DEFAULT 'queued',
@@ -30,7 +30,7 @@ def upgrade() -> None:
         )
     """))
     op.execute(sa.text(
-        "CREATE INDEX idx_panelist_import_jobs_org ON panelist_import_jobs(organization_id, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_panelist_import_jobs_org ON panelist_import_jobs(organization_id, created_at DESC)"
     ))
 
 

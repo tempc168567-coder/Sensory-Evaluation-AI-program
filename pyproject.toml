@@ -25,6 +25,7 @@ dependencies = [
     "weasyprint>=62.0",
     "slowapi>=0.1.9",
     "python-docx>=1.1",
+    "python-multipart>=0.0.12",
 ]
 
 [project.optional-dependencies]

@@ -42,6 +42,7 @@ def _enable_rls(table: str) -> None:
 
 def _policy(table: str, using: str, check: str | None = None) -> None:
     """Create a single permissive policy covering all commands."""
+    _exec(f"DROP POLICY IF EXISTS org_rls ON {table}")
     check_clause = f" WITH CHECK ({check})" if check else ""
     _exec(f"""
         CREATE POLICY org_rls ON {table}

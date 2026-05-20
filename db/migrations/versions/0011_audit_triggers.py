@@ -67,6 +67,7 @@ def _status_trigger(table: str, action_prefix: str | None = None) -> None:
         END;
         $$
     """)
+    _exec(f"DROP TRIGGER IF EXISTS trg_audit_{table}_status ON {table}")
     _exec(f"""
         CREATE TRIGGER trg_audit_{table}_status
         AFTER UPDATE OF status ON {table}
@@ -98,6 +99,7 @@ def _insert_trigger(table: str, action: str) -> None:
         END;
         $$
     """)
+    _exec(f"DROP TRIGGER IF EXISTS trg_audit_{table}_insert ON {table}")
     _exec(f"""
         CREATE TRIGGER trg_audit_{table}_insert
         AFTER INSERT ON {table}

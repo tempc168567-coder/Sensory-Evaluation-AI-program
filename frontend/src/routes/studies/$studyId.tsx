@@ -714,12 +714,27 @@ function DiscriminationConfigEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const t = question.type;
+  const validationError = (() => {
+    if (t === "duo_trio") {
+      if (!refSample) return "Reference sample is required.";
+      if (!testS0 || !testS1) return "Both test samples are required.";
+      if (testS0 === testS1) return "Test sample A and B must be different samples.";
+    } else {
+      if (!sampleA || !sampleB) return "Both samples are required.";
+      if (sampleA === sampleB) return "Sample A and Sample B must be different.";
+      if ((t === "two_afc" || t === "three_afc") && !criterion.trim())
+        return "Criterion is required (e.g. \"sweeter\").";
+    }
+    return null;
+  })();
+
   async function handleSave() {
+    if (validationError) return;
     setSaving(true);
     setError(null);
     try {
       let config: Record<string, unknown>;
-      const t = question.type;
       if (t === "triangle") {
         config = { sample_pair: [sampleA, sampleB] };
       } else if (t === "duo_trio") {
@@ -823,9 +838,14 @@ function DiscriminationConfigEditor({
         </p>
       )}
 
+      {validationError && (
+        <p style={{ fontSize: "0.78rem", color: "#b45309", background: "#fffbeb", border: "1px solid #fcd34d", padding: "0.35rem 0.6rem", borderRadius: 4, marginBottom: "0.5rem" }}>
+          {validationError}
+        </p>
+      )}
       {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.3rem 0" }}>{error}</p>}
       <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={handleSave} disabled={saving} style={sInline.btnPrimary}>
+        <button onClick={handleSave} disabled={saving || !!validationError} style={{ ...sInline.btnPrimary, opacity: validationError ? 0.5 : 1 }}>
           {saving ? "Saving…" : "Save config"}
         </button>
         <button onClick={onCancel} style={sInline.btnGhost}>Cancel</button>

@@ -15,7 +15,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute(sa.text("""
-        CREATE TABLE schedule_slots (
+        CREATE TABLE IF NOT EXISTS schedule_slots (
           id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           deployment_id UUID NOT NULL REFERENCES deployments(id) ON DELETE CASCADE,
           panelist_id   UUID REFERENCES panelists(id),
@@ -27,7 +27,7 @@ def upgrade() -> None:
         )
     """))
     op.execute(sa.text(
-        "CREATE INDEX idx_schedule_slots_deployment "
+        "CREATE INDEX IF NOT EXISTS idx_schedule_slots_deployment "
         "ON schedule_slots(deployment_id, slot_time)"
     ))
 

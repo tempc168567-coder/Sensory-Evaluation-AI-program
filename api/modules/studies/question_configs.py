@@ -151,7 +151,8 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
                 "type": "array",
                 "minItems": 2,
                 "maxItems": 2,
-                "items": {"type": "string"},
+                "uniqueItems": True,
+                "items": {"type": "string", "minLength": 1},
             },
             "odd_position": {"type": "string", "enum": ["random", "fixed"]},
             "presentation": {"type": "string", "enum": ["simultaneous", "sequential"]},
@@ -173,7 +174,13 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "type": "object",
         "required": ["sample_pair"],
         "properties": {
-            "sample_pair": {"type": "array", "minItems": 2, "maxItems": 2},
+            "sample_pair": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "uniqueItems": True,
+                "items": {"type": "string", "minLength": 1},
+            },
             "mode": {"type": "string", "enum": ["unspecified", "specified"]},
         },
     },
@@ -189,16 +196,28 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "type": "object",
         "required": ["sample_pair", "criterion"],
         "properties": {
-            "sample_pair": {"type": "array", "minItems": 2, "maxItems": 2},
-            "criterion": {"type": "string"},
+            "sample_pair": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "uniqueItems": True,
+                "items": {"type": "string", "minLength": 1},
+            },
+            "criterion": {"type": "string", "minLength": 1},
         },
     },
     "three_afc": {
         "type": "object",
         "required": ["sample_pair", "criterion"],
         "properties": {
-            "sample_pair": {"type": "array", "minItems": 2, "maxItems": 3},
-            "criterion": {"type": "string"},
+            "sample_pair": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 3,
+                "uniqueItems": True,
+                "items": {"type": "string", "minLength": 1},
+            },
+            "criterion": {"type": "string", "minLength": 1},
         },
     },
 }

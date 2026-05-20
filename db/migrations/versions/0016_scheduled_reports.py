@@ -9,7 +9,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-        CREATE TABLE scheduled_reports (
+        CREATE TABLE IF NOT EXISTS scheduled_reports (
             id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             organization_id   UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
             study_version_id  UUID NOT NULL REFERENCES study_versions(id) ON DELETE CASCADE,
@@ -24,9 +24,9 @@ def upgrade() -> None:
             created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
         )
     """)
-    op.execute("CREATE INDEX ix_scheduled_reports_org ON scheduled_reports(organization_id)")
+    op.execute("CREATE INDEX IF NOT EXISTS ix_scheduled_reports_org ON scheduled_reports(organization_id)")
     op.execute(
-        "CREATE INDEX ix_scheduled_reports_due ON scheduled_reports(next_run_at) "
+        "CREATE INDEX IF NOT EXISTS ix_scheduled_reports_due ON scheduled_reports(next_run_at) "
         "WHERE is_active = true"
     )
 

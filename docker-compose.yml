@@ -147,7 +147,7 @@ services:
       - runner
 
   postgres-exporter:
-    image: prom/postgres-exporter:v0.15.0
+    image: prometheuscommunity/postgres-exporter:v0.15.0
     environment:
       DATA_SOURCE_NAME: "postgresql://sensory:sensory@db:5432/sensory?sslmode=disable"
     depends_on:

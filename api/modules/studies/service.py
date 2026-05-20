@@ -188,6 +188,9 @@ class QuestionService:
         if payload.prompt_localized is not None:
             q.prompt_localized = payload.prompt_localized
         if payload.config is not None:
+            config_errors = validate_question_config(q.type, payload.config)
+            if config_errors:
+                raise Validation(errors=[{"path": "config", "code": "invalid", "message": e} for e in config_errors])
             q.config = payload.config
         if payload.per_sample is not None:
             q.per_sample = payload.per_sample

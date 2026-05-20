@@ -283,7 +283,7 @@ class RuntimeService:
         if payload.serving_id:
             srv_row = await self.db.execute(
                 text(
-                    "SELECT id FROM servings s "
+                    "SELECT s.id FROM servings s "
                     "JOIN session_plans sp ON sp.id = s.session_plan_id "
                     "JOIN sessions se ON se.session_plan_id = sp.id "
                     "WHERE s.id = :srv AND se.id = :sid"
