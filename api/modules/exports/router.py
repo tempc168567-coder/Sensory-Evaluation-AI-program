@@ -23,12 +23,16 @@ ALLOWED_RESOURCE_TYPES = {"deployment", "study_version", "analysis"}
 
 _RESOURCE_EXPORT_TYPES: dict[str, set[str]] = {
     "deployment": {"csv"},
-    "study_version": {"csv", "pdf"},
-    "analysis": {"pdf"},
+    "study_version": {"csv", "pdf", "docx"},
+    "analysis": {"pdf", "docx"},
 }
 
-_EXTENSION: dict[str, str] = {"csv": ".csv", "pdf": ".pdf"}
-_MEDIA_TYPE: dict[str, str] = {"csv": "text/csv", "pdf": "application/pdf"}
+_EXTENSION: dict[str, str] = {"csv": ".csv", "pdf": ".pdf", "docx": ".docx"}
+_MEDIA_TYPE: dict[str, str] = {
+    "csv": "text/csv",
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
 
 
 @router.get("", response_model=list[ExportPublic])

@@ -10,6 +10,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from api.core.rate_limit import limiter
+from api.core.scheduler import scheduled_reports_loop
 
 from api.core.config import get_settings
 from api.core.errors import ProblemDetail, problem_handler
@@ -34,6 +35,8 @@ from api.modules.runtime.portal_router import router as portal_router
 from api.modules.lexicon.router import router as lexicon_router
 from api.modules.notifications.router import router as notifications_router
 from api.modules.docs_router import router as docs_router
+from api.modules.exports.schedule_report_router import router as schedule_report_router
+from api.modules.analytics.comparison_router import router as comparison_router
 
 
 @asynccontextmanager
@@ -49,12 +52,15 @@ async def _lifespan(app: FastAPI):
         if "*" in settings.cors_origins:
             log.warning("cors_wildcard_in_prod", cors_origins=settings.cors_origins)
     task = asyncio.create_task(metrics_background_loop())
+    sched_task = asyncio.create_task(scheduled_reports_loop())
     yield
     task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    sched_task.cancel()
+    for t in (task, sched_task):
+        try:
+            await t
+        except asyncio.CancelledError:
+            pass
 
 
 _API_DESCRIPTION = """\
@@ -159,6 +165,8 @@ def create_app() -> FastAPI:
     app.include_router(portal_router, prefix="/api/v1")
     app.include_router(lexicon_router, prefix="/api/v1")
     app.include_router(notifications_router, prefix="/api/v1")
+    app.include_router(schedule_report_router, prefix="/api/v1")
+    app.include_router(comparison_router, prefix="/api/v1")
     app.include_router(docs_router, prefix="/api/v1")
 
     Instrumentator().instrument(app).expose(app)

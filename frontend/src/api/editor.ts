@@ -613,3 +613,83 @@ export const reportTemplatesApi = {
   delete: (id: string) =>
     apiFetch<void>(`/report-templates/${id}`, { method: "DELETE" }),
 };
+
+// ── Scheduled Reports ─────────────────────────────────────────────────────────
+
+export interface ScheduledReportPublic {
+  id: string;
+  study_version_id: string;
+  name: string;
+  format: "pdf" | "docx" | "csv";
+  frequency: "daily" | "weekly" | "monthly";
+  recipients: string[];
+  next_run_at: string;
+  last_run_at: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ScheduledReportCreate {
+  study_version_id: string;
+  name: string;
+  format: "pdf" | "docx" | "csv";
+  frequency: "daily" | "weekly" | "monthly";
+  recipients: string[];
+  first_run_at: string;
+}
+
+export interface ScheduledReportPatch {
+  name?: string;
+  format?: string;
+  frequency?: string;
+  recipients?: string[];
+  next_run_at?: string;
+  is_active?: boolean;
+}
+
+export const scheduledReportsApi = {
+  list: (studyVersionId?: string) =>
+    apiFetch<ScheduledReportPublic[]>(
+      `/scheduled-reports${studyVersionId ? `?study_version_id=${studyVersionId}` : ""}`
+    ),
+  create: (data: ScheduledReportCreate) =>
+    apiFetch<ScheduledReportPublic>("/scheduled-reports", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: ScheduledReportPatch) =>
+    apiFetch<ScheduledReportPublic>(`/scheduled-reports/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  delete: (id: string) =>
+    apiFetch<void>(`/scheduled-reports/${id}`, { method: "DELETE" }),
+};
+
+// ── Cross-study Comparison ────────────────────────────────────────────────────
+
+export interface CompareRequest {
+  study_ids: string[];
+  metric: "anova_means" | "anova_mixed_means" | "descriptive_stats" | "completion_rate";
+  question_code?: string;
+}
+
+export interface StudyMetaCompare {
+  study_id: string;
+  study_code: string;
+  study_title: string;
+  version_no: number;
+}
+
+export interface CompareResult {
+  metric: string;
+  question_code: string | null;
+  studies: StudyMetaCompare[];
+  samples: string[];
+  data: Record<string, Record<string, number | null>>;
+}
+
+export const comparisonApi = {
+  compare: (data: CompareRequest) =>
+    apiFetch<CompareResult>("/compare", { method: "POST", body: JSON.stringify(data) }),
+};

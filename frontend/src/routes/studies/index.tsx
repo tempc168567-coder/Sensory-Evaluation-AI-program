@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { authenticatedRoute } from "../_authenticated";
 import { studiesApi, METHODS, type Study, type StudyCreate } from "../../api/studies";
 import { useAuth } from "../../auth/context";
-import { notificationsApi, type NotificationPublic } from "../../api/editor";
+import {
+  notificationsApi, type NotificationPublic,
+  comparisonApi, type CompareRequest, type CompareResult, type StudyMetaCompare,
+} from "../../api/editor";
 
 export const studiesIndexRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -20,6 +23,7 @@ function StudiesPage() {
   const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [cloneSource, setCloneSource] = useState<{ id: string; code: string; title: string } | null>(null);
+  const [showCompare, setShowCompare] = useState(false);
   const [search, setSearch] = useState("");
 
   const { data: studies = [], isLoading, isError } = useQuery({
@@ -59,6 +63,9 @@ function StudiesPage() {
           <Link to="/report-templates" style={s.navLink}>Templates</Link>
           <NotificationBell />
           <button onClick={logout} style={s.btnGhost}>Sign out</button>
+          <button onClick={() => setShowCompare(true)} style={s.btnGhost}>
+            Compare Studies
+          </button>
           <button onClick={() => setShowCreate(true)} style={s.btnPrimary}>
             + New Study
           </button>
@@ -146,6 +153,9 @@ function StudiesPage() {
           source={cloneSource}
           onClose={() => setCloneSource(null)}
         />
+      )}
+      {showCompare && (
+        <CompareStudiesModal studies={studies} onClose={() => setShowCompare(false)} />
       )}
     </div>
   );
@@ -466,6 +476,177 @@ function CloneStudyModal({
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// ── Compare Studies Modal ─────────────────────────────────────────────────────
+
+const METRICS = [
+  { value: "anova_means",       label: "ANOVA Means (hedonic / QDA)" },
+  { value: "anova_mixed_means", label: "Mixed-model ANOVA Means" },
+  { value: "descriptive_stats", label: "Raw Descriptive Means" },
+  { value: "completion_rate",   label: "Session Completion Rate" },
+];
+const COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6"];
+
+function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: () => void }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [metric, setMetric] = useState<CompareRequest["metric"]>("anova_means");
+  const [qCode, setQCode] = useState("");
+  const [result, setResult] = useState<CompareResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  function toggleStudy(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+    setResult(null);
+  }
+
+  async function handleCompare() {
+    setLoading(true); setErr(null);
+    try {
+      const data = await comparisonApi.compare({
+        study_ids: Array.from(selected),
+        metric,
+        question_code: qCode || undefined,
+      });
+      setResult(data);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "Comparison failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const cmStyle: Record<string, React.CSSProperties> = {
+    overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", display: "flex", alignItems: "flex-start", justifyContent: "center", zIndex: 50, overflowY: "auto", padding: "40px 12px" },
+    box: { background: "#fff", borderRadius: 12, padding: 28, width: 700, maxWidth: "98vw", boxShadow: "0 8px 40px rgba(0,0,0,.2)" },
+    studyChip: { display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 20, border: "1.5px solid #d1d5db", cursor: "pointer", fontSize: 12, marginRight: 6, marginBottom: 6 },
+    studyChipActive: { borderColor: "#3b82f6", background: "#eff6ff", color: "#1d4ed8" },
+    th: { padding: "5px 8px", fontSize: 11, fontWeight: 700, background: "#f9fafb", borderBottom: "1px solid #e5e7eb", textAlign: "left" as const },
+    td: { padding: "4px 8px", fontSize: 11, borderBottom: "1px solid #f3f4f6" },
+    bar: { height: 14, borderRadius: 3, display: "inline-block", verticalAlign: "middle" },
+  };
+
+  const studyCodes = result?.studies.map((s) => s.study_code) ?? [];
+  const maxVal = result
+    ? Math.max(...Object.values(result.data).flatMap((bySample) => Object.values(bySample).map((v) => v ?? 0)))
+    : 0;
+
+  return (
+    <div style={cmStyle.overlay} role="dialog" aria-modal="true" aria-label="Compare Studies">
+      <div style={cmStyle.box}>
+        <h3 style={{ margin: "0 0 16px", fontSize: 17 }}>Compare Studies</h3>
+
+        <p style={{ fontSize: 12, fontWeight: 700, color: "#6b7280", textTransform: "uppercase" as const, letterSpacing: ".04em", marginBottom: 6 }}>
+          Select Studies (2–5)
+        </p>
+        <div style={{ marginBottom: 14 }}>
+          {studies.map((st) => {
+            const active = selected.has(st.id);
+            return (
+              <span
+                key={st.id}
+                onClick={() => toggleStudy(st.id)}
+                style={{ ...cmStyle.studyChip, ...(active ? cmStyle.studyChipActive : {}) }}
+              >
+                {active ? "✓ " : ""}{st.code} — {st.title}
+              </span>
+            );
+          })}
+        </div>
+
+        <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
+          <div style={{ flex: 2 }}>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "#6b7280", display: "block", marginBottom: 4 }}>Metric</label>
+            <select value={metric} onChange={(e) => { setMetric(e.target.value as typeof metric); setResult(null); }}
+              style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }}>
+              {METRICS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </div>
+          <div style={{ flex: 1 }}>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "#6b7280", display: "block", marginBottom: 4 }}>Question Code (optional)</label>
+            <input value={qCode} onChange={(e) => setQCode(e.target.value)} placeholder="e.g. OVERALL"
+              style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }} />
+          </div>
+        </div>
+
+        {err && <p style={{ color: "#dc2626", fontSize: 12, marginBottom: 8 }}>{err}</p>}
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+          <button
+            disabled={selected.size < 2 || loading}
+            onClick={handleCompare}
+            style={{ background: "#2563eb", color: "#fff", border: "none", borderRadius: 7, padding: "8px 18px", fontWeight: 600, cursor: "pointer", opacity: selected.size < 2 ? .5 : 1 }}
+          >
+            {loading ? "Comparing…" : "Compare"}
+          </button>
+          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #d1d5db", borderRadius: 7, padding: "8px 14px", cursor: "pointer" }}>
+            Close
+          </button>
+        </div>
+
+        {result && (
+          <>
+            <div style={{ marginBottom: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: "#6b7280", textTransform: "uppercase" as const, letterSpacing: ".04em" }}>
+                {METRICS.find((m) => m.value === result.metric)?.label}
+                {result.question_code ? ` · ${result.question_code}` : ""}
+              </span>
+            </div>
+
+            {/* Legend */}
+            <div style={{ display: "flex", flexWrap: "wrap" as const, gap: "6px 14px", marginBottom: 10 }}>
+              {studyCodes.map((code, i) => (
+                <span key={code} style={{ fontSize: 11, display: "flex", alignItems: "center", gap: 5 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: 2, background: COLORS[i % COLORS.length], display: "inline-block" }} />
+                  {code}
+                </span>
+              ))}
+            </div>
+
+            {/* Comparison table + inline bar chart */}
+            <div style={{ overflowX: "auto" as const }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" as const }}>
+                <thead>
+                  <tr>
+                    <th style={cmStyle.th}>Sample</th>
+                    {studyCodes.map((code, i) => (
+                      <th key={code} style={{ ...cmStyle.th, color: COLORS[i % COLORS.length] }}>{code}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.samples.map((sample) => (
+                    <tr key={sample}>
+                      <td style={{ ...cmStyle.td, fontWeight: 600 }}>{sample}</td>
+                      {studyCodes.map((code, i) => {
+                        const val = result.data[sample]?.[code];
+                        const w = maxVal > 0 && val != null ? Math.round((val / maxVal) * 80) : 0;
+                        return (
+                          <td key={code} style={cmStyle.td}>
+                            {val != null ? (
+                              <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <span style={{ ...cmStyle.bar, width: w, background: COLORS[i % COLORS.length], opacity: 0.7 }} />
+                                <span>{typeof val === "number" ? val.toFixed(2) : val}</span>
+                              </span>
+                            ) : "—"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

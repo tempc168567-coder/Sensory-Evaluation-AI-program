@@ -14,6 +14,9 @@ import {
   exportsApi,
   scheduleApi,
   panelistsApi,
+  scheduledReportsApi,
+  ScheduledReportPublic,
+  ScheduledReportCreate,
   panelMetricsApi,
   type StudyVersionSummary,
   type QuestionPublic,
@@ -84,6 +87,7 @@ function StudyEditorPage() {
       <AnalyticsSection studyId={studyId} version={version} />
       <PanelMetricsSection studyId={studyId} version={version} />
       <ExportSection studyId={studyId} version={version} />
+      <ScheduledReportsSection version={version} />
     </div>
   );
 }
@@ -2397,6 +2401,7 @@ function StudyReportButton({ versionId }: { versionId: string }) {
   const [exportId, setExportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fmt, setFmt] = useState<"pdf" | "docx">("pdf");
 
   const { data: exportJob } = useQuery<ExportPublic>({
     queryKey: ["export", exportId],
@@ -2415,7 +2420,7 @@ function StudyReportButton({ versionId }: { versionId: string }) {
       const job = await exportsApi.submit({
         resource_type: "study_version",
         resource_id: versionId,
-        export_type: "pdf",
+        export_type: fmt,
       });
       setExportId(job.id);
     } catch (e: unknown) {
@@ -2432,15 +2437,22 @@ function StudyReportButton({ versionId }: { versionId: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       {!exportId && (
-        <button onClick={handleExport} disabled={submitting} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>
-          {submitting ? "Queuing…" : "Download Study Report (PDF)"}
-        </button>
+        <>
+          <select value={fmt} onChange={(e) => setFmt(e.target.value as "pdf" | "docx")}
+            style={{ ...s.input, fontSize: "0.8rem", padding: "3px 6px" }}>
+            <option value="pdf">PDF</option>
+            <option value="docx">Word (.docx)</option>
+          </select>
+          <button onClick={handleExport} disabled={submitting} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>
+            {submitting ? "Queuing…" : `Download Study Report (${fmt.toUpperCase()})`}
+          </button>
+        </>
       )}
       {isRunning && <span style={{ ...s.muted, fontSize: "0.8rem" }}>Generating study report…</span>}
       {isDone && exportJob?.download_url && (
         <a
           href={exportJob.download_url}
-          download={`study_report_${versionId.slice(0, 8)}.pdf`}
+          download={`study_report_${versionId.slice(0, 8)}.${fmt}`}
           style={{ ...s.btnPrimary, textDecoration: "none", fontSize: "0.8rem" }}
         >
           Download Study Report ↓
@@ -2454,6 +2466,160 @@ function StudyReportButton({ versionId }: { versionId: string }) {
       )}
       {submitError && <span style={{ ...s.error, fontSize: "0.8rem" }}>{submitError}</span>}
     </div>
+  );
+}
+
+// ── Scheduled Reports section ─────────────────────────────────────────────────
+
+function ScheduledReportsSection({ version }: { version: StudyVersionSummary }) {
+  const qc = useQueryClient();
+  const srKey = ["scheduled-reports", version.id];
+  const { data: reports = [] } = useQuery<ScheduledReportPublic[]>({
+    queryKey: srKey,
+    queryFn: () => scheduledReportsApi.list(version.id),
+    enabled: version.status === "locked",
+  });
+
+  const [showModal, setShowModal] = useState(false);
+  const [name, setName] = useState("");
+  const [fmt, setFmt] = useState<"pdf" | "docx" | "csv">("pdf");
+  const [freq, setFreq] = useState<"daily" | "weekly" | "monthly">("weekly");
+  const [recipientsRaw, setRecipientsRaw] = useState("");
+  const [firstRun, setFirstRun] = useState("");
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+
+  const createMutation = useMutation({
+    mutationFn: () => {
+      const recipients = recipientsRaw.split(/[,\s]+/).map((r) => r.trim()).filter(Boolean);
+      const data: ScheduledReportCreate = {
+        study_version_id: version.id,
+        name,
+        format: fmt,
+        frequency: freq,
+        recipients,
+        first_run_at: new Date(firstRun).toISOString(),
+      };
+      return scheduledReportsApi.create(data);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: srKey });
+      setShowModal(false);
+      setName(""); setRecipientsRaw(""); setFirstRun(""); setSaveErr(null);
+    },
+    onError: (e: unknown) => setSaveErr(e instanceof Error ? e.message : "Failed"),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
+      scheduledReportsApi.update(id, { is_active }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: srKey }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => scheduledReportsApi.delete(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: srKey }),
+  });
+
+  if (version.status !== "locked") {
+    return (
+      <SectionCard title="Scheduled Reports">
+        <p style={s.muted}>Lock the version to configure scheduled reports.</p>
+      </SectionCard>
+    );
+  }
+
+  const srStyle: Record<string, React.CSSProperties> = {
+    row: { display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderBottom: "1px solid #f3f4f6" },
+    badge: { fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "#d1fae5", color: "#065f46" },
+    badgeOff: { fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "#f3f4f6", color: "#6b7280" },
+    label: { flex: 1, fontSize: 13 },
+    sub: { fontSize: 11, color: "#6b7280" },
+  };
+
+  return (
+    <SectionCard title="Scheduled Reports">
+      {reports.map((r) => (
+        <div key={r.id} style={srStyle.row}>
+          <span style={r.is_active ? srStyle.badge : srStyle.badgeOff}>
+            {r.is_active ? "active" : "paused"}
+          </span>
+          <div style={srStyle.label}>
+            <strong>{r.name}</strong>
+            <div style={srStyle.sub}>
+              {r.format.toUpperCase()} · {r.frequency} · next: {new Date(r.next_run_at).toLocaleString()}
+            </div>
+            {r.recipients.length > 0 && (
+              <div style={srStyle.sub}>To: {r.recipients.join(", ")}</div>
+            )}
+          </div>
+          <button
+            onClick={() => toggleMutation.mutate({ id: r.id, is_active: !r.is_active })}
+            style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "2px 8px" }}
+          >
+            {r.is_active ? "Pause" : "Resume"}
+          </button>
+          <button
+            onClick={() => { if (confirm("Delete this scheduled report?")) deleteMutation.mutate(r.id); }}
+            style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "2px 8px", color: "#dc2626" }}
+          >
+            Delete
+          </button>
+        </div>
+      ))}
+      {reports.length === 0 && <p style={s.muted}>No scheduled reports yet.</p>}
+
+      <button onClick={() => setShowModal(true)} style={{ ...s.btnPrimary, marginTop: 12, fontSize: "0.85rem" }}>
+        + New Scheduled Report
+      </button>
+
+      {showModal && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}
+          role="dialog" aria-modal="true" aria-label="New Scheduled Report">
+          <div style={{ background: "#fff", borderRadius: 10, padding: 28, width: 440, maxWidth: "94vw", boxShadow: "0 8px 32px rgba(0,0,0,.18)" }}>
+            <h3 style={{ margin: "0 0 16px", fontSize: 16 }}>New Scheduled Report</h3>
+            <label style={s.label}>Report Name</label>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Weekly Panel Summary"
+              style={{ ...s.input, marginBottom: 10 }} />
+            <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+              <div style={{ flex: 1 }}>
+                <label style={s.label}>Format</label>
+                <select value={fmt} onChange={(e) => setFmt(e.target.value as typeof fmt)} style={s.input}>
+                  <option value="pdf">PDF</option>
+                  <option value="docx">Word (.docx)</option>
+                  <option value="csv">CSV</option>
+                </select>
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={s.label}>Frequency</label>
+                <select value={freq} onChange={(e) => setFreq(e.target.value as typeof freq)} style={s.input}>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+            </div>
+            <label style={s.label}>First Run At</label>
+            <input type="datetime-local" value={firstRun} onChange={(e) => setFirstRun(e.target.value)}
+              style={{ ...s.input, marginBottom: 10 }} />
+            <label style={s.label}>Recipients (comma-separated emails)</label>
+            <input value={recipientsRaw} onChange={(e) => setRecipientsRaw(e.target.value)}
+              placeholder="alice@lab.com, bob@lab.com"
+              style={{ ...s.input, marginBottom: 16 }} />
+            {saveErr && <p style={{ ...s.error, marginBottom: 8 }}>{saveErr}</p>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button onClick={() => { setShowModal(false); setSaveErr(null); }} style={s.btnGhost}>Cancel</button>
+              <button
+                disabled={!name || !firstRun || createMutation.isPending}
+                onClick={() => createMutation.mutate()}
+                style={s.btnPrimary}
+              >
+                {createMutation.isPending ? "Saving…" : "Create"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </SectionCard>
   );
 }
 
