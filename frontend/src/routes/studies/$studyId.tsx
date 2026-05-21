@@ -2296,6 +2296,7 @@ const ANALYSIS_METHODS = [
   { value: "preference_mapping", label: "Preference Mapping (PREFMAP)" },
   { value: "tds_dominance_curves", label: "TDS — Dominance Curves" },
   { value: "ti_parameters", label: "TI — Parameters & Mean Curve" },
+  { value: "text_frequency", label: "Text — Word Frequency" },
 ];
 
 function AnalyticsSection({
@@ -3033,6 +3034,7 @@ function AnalysisResult({
   if (method === "preference_mapping") return <PrefmapResult result={result} />;
   if (method === "tds_dominance_curves") return <TdsCurvesResult result={result} />;
   if (method === "ti_parameters") return <TiParametersResult result={result} />;
+  if (method === "text_frequency") return <TextFrequencyResult result={result} />;
 
   // binomial_discrimination or dprime_thurstonian
   const n_total = result.n_total as number | undefined;
@@ -4319,6 +4321,77 @@ function JarPenaltyResult({ result }: { result: Record<string, unknown> }) {
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// ── Text frequency result ─────────────────────────────────────────────────────
+
+function TextFrequencyResult({ result }: { result: Record<string, unknown> }) {
+  type WordRow = { word: string; count: number; pct: number };
+  const wordFreq    = (result.word_freq as WordRow[]) ?? [];
+  const total       = result.total_responses as number;
+  const nonEmpty    = result.non_empty_responses as number;
+  const uniqueWords = result.unique_words as number;
+  const responses   = (result.responses as string[]) ?? [];
+  const [showAll, setShowAll] = useState(false);
+
+  const maxCount = Math.max(...wordFreq.map((w) => w.count), 1);
+
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 12 }}>
+        {[
+          ["Total responses", String(total ?? "—")],
+          ["Non-empty", String(nonEmpty ?? "—")],
+          ["Unique words", String(uniqueWords ?? "—")],
+        ].map(([label, val]) => (
+          <div key={label} style={{ textAlign: "center" }}>
+            <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>{label}</div>
+            <div style={{ fontWeight: 700, fontSize: "1rem" }}>{val}</div>
+          </div>
+        ))}
+      </div>
+
+      {wordFreq.length > 0 && (
+        <>
+          <p style={{ margin: "0 0 6px", fontSize: "0.78rem", fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            Top words
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 16 }}>
+            {wordFreq.map(({ word, count, pct }) => (
+              <div key={word} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ width: 100, fontSize: "0.82rem", fontWeight: 600, color: "#374151", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{word}</span>
+                <div style={{ flex: 1, background: "#f1f5f9", borderRadius: 3, height: 16, position: "relative" }}>
+                  <div style={{ width: `${(count / maxCount) * 100}%`, background: "#2563eb", height: "100%", borderRadius: 3 }} />
+                </div>
+                <span style={{ fontSize: "0.75rem", color: "#6b7280", minWidth: 52, textAlign: "right" }}>{count} ({pct}%)</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {responses.length > 0 && (
+        <>
+          <p style={{ margin: "0 0 4px", fontSize: "0.78rem", fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            Responses ({responses.length})
+          </p>
+          <div style={{ maxHeight: showAll ? "none" : 200, overflow: "hidden", position: "relative" }}>
+            <ul style={{ margin: 0, paddingLeft: "1.2rem", fontSize: "0.82rem", color: "#374151", lineHeight: 1.7 }}>
+              {responses.map((r, i) => <li key={i}>{r}</li>)}
+            </ul>
+            {!showAll && responses.length > 6 && (
+              <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 40, background: "linear-gradient(transparent, white)" }} />
+            )}
+          </div>
+          {responses.length > 6 && (
+            <button onClick={() => setShowAll((v) => !v)} style={{ marginTop: 4, background: "none", border: "none", color: "#2563eb", fontSize: "0.78rem", cursor: "pointer", padding: 0 }}>
+              {showAll ? "Show less ▲" : `Show all ${responses.length} responses ▼`}
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }

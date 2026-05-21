@@ -20,6 +20,7 @@ from .methods.mixed_anova import repeated_measures_anova
 from .methods.pca import run_pca
 from .methods.preference_mapping import preference_mapping
 from .methods.tds import tds_dominance_curves
+from .methods.text_frequency import text_frequency
 from .methods.ti import ti_parameters
 from .models import Analysis
 
@@ -124,6 +125,8 @@ async def _dispatch(
         return await _run_preference_mapping(parameters, deployment_id, db)
     if method == "mfa":
         return await _run_mfa(parameters, deployment_id, db)
+    if method == "text_frequency":
+        return await _run_text_frequency(parameters, deployment_id, db)
     raise ValueError(f"Method '{method}' not implemented")
 
 
@@ -922,7 +925,14 @@ async def _run_friedman_rank(
     db,
 ) -> dict[str, Any]:
     """
-    Friedman rank test on integer-scale (rank) responses.
+    Friedman rank test.  Supports two data shapes:
+
+    1. ``rank`` question type — one json_value per session containing
+       ``{"ranks": [{"blind_code": "357", "rank": 1}, ...]}``; blind_code
+       is mapped back to study_sample internal_code via servings.
+
+    2. Legacy integer-per-sample responses (e.g. researcher-assigned ranks
+       stored as integer_value in v_responses_flat).
 
     Expected parameters:
       question_code: str    — rank question code
@@ -933,7 +943,49 @@ async def _run_friedman_rank(
 
     question_code = params.get("question_code")
     alpha = float(params.get("alpha", 0.05))
+    bind: dict[str, Any] = {"dep_id": deployment_id}
 
+    # ── Path 1: rank question (json_value) ─────────────────────────────────
+    qc_clause = "AND q.code = :qc" if question_code else ""
+    if question_code:
+        bind["qc"] = question_code
+
+    json_rows = await db.execute(
+        text(
+            f"""
+            SELECT s.panelist_id::text            AS panelist_id,
+                   ss.internal_code               AS sample_code,
+                   (rank_elem->>'rank')::int       AS rank_value
+            FROM   response_values rv
+            JOIN   responses       r   ON rv.response_id     = r.id
+            JOIN   sessions        s   ON r.session_id       = s.id
+            JOIN   deployments     d   ON s.deployment_id    = d.id
+            JOIN   questions       q   ON r.question_id      = q.id
+            CROSS JOIN LATERAL
+                   jsonb_array_elements(rv.json_value->'ranks') AS rank_elem
+            JOIN   servings        srv ON srv.session_plan_id = s.session_plan_id
+                                      AND srv.blind_code      = rank_elem->>'blind_code'
+            JOIN   study_samples   ss  ON ss.id               = srv.study_sample_id
+            WHERE  d.id            = :dep_id
+              AND  rv.value_type   = 'json'
+              AND  rv.json_value ? 'ranks'
+              AND  s.panelist_id   IS NOT NULL
+              {qc_clause}
+            """
+        ),
+        bind,
+    )
+    json_data = json_rows.mappings().all()
+
+    if json_data:
+        matrix: dict[str, dict[str, int]] = {}
+        for row in json_data:
+            pan = str(row["panelist_id"])
+            smp = str(row["sample_code"])
+            matrix.setdefault(pan, {})[smp] = int(row["rank_value"])
+        return friedman_rank_test(matrix, alpha=alpha)
+
+    # ── Path 2: integer-per-sample (legacy / RATA-derived ranks) ──────────
     clauses: list[str] = [
         "deployment_id = :dep_id",
         "value_type = 'integer'",
@@ -941,12 +993,10 @@ async def _run_friedman_rank(
         "panelist_id IS NOT NULL",
         "sample_internal_code IS NOT NULL",
     ]
-    bind: dict[str, Any] = {"dep_id": deployment_id}
     if question_code:
         clauses.append("question_code = :qc")
-        bind["qc"] = question_code
 
-    rows = await db.execute(
+    int_rows = await db.execute(
         text(
             "SELECT panelist_id::text, sample_internal_code::text, "
             "       integer_value "
@@ -955,12 +1005,12 @@ async def _run_friedman_rank(
         ),
         bind,
     )
-    data = rows.mappings().all()
-    if not data:
-        return {"error": "No integer responses found"}
+    int_data = int_rows.mappings().all()
+    if not int_data:
+        return {"error": "No rank responses found for this question"}
 
-    matrix: dict[str, dict[str, int]] = {}
-    for row in data:
+    matrix = {}
+    for row in int_data:
         pan = str(row["panelist_id"])
         smp = str(row["sample_internal_code"])
         matrix.setdefault(pan, {})[smp] = int(row["integer_value"])
@@ -1157,3 +1207,45 @@ async def _run_mfa(
         return {"error": "Need ≥ 2 blocks with data"}
 
     return multiple_factor_analysis(blocks_data, n_components=n_comp)
+
+
+async def _run_text_frequency(
+    params: dict[str, Any],
+    deployment_id: str | None,
+    db,
+) -> dict[str, Any]:
+    """
+    Word frequency analysis for free_text responses.
+
+    Expected parameters:
+      question_code: str   — free_text question code
+      top_n:         int   — number of top words to return (default 30)
+    """
+    if not deployment_id:
+        return {"error": "deployment_id is required"}
+
+    question_code = params.get("question_code")
+    top_n = int(params.get("top_n", 30))
+    bind: dict[str, Any] = {"dep_id": deployment_id}
+
+    qc_clause = "AND question_code = :qc" if question_code else ""
+    if question_code:
+        bind["qc"] = question_code
+
+    rows = await db.execute(
+        text(
+            f"SELECT text_value "
+            f"FROM v_responses_flat "
+            f"WHERE deployment_id = :dep_id "
+            f"  AND value_type = 'text' "
+            f"  AND text_value IS NOT NULL "
+            f"  {qc_clause}"
+        ),
+        bind,
+    )
+    responses = [str(r["text_value"]) for r in rows.mappings().all()]
+
+    if not responses:
+        return {"error": "No text responses found for this question"}
+
+    return text_frequency(responses, top_n=top_n)

@@ -22,6 +22,7 @@ SUPPORTED_METHODS = [
     "friedman_rank",
     "bradley_terry",
     "preference_mapping",
+    "text_frequency",
 ]
 
 
