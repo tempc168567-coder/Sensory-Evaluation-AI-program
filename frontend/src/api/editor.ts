@@ -125,6 +125,16 @@ export const samplesApi = {
     }),
   remove: (studyId: string, vNo: number, sampleId: string) =>
     apiFetch<void>(`${vBase(studyId, vNo)}/samples/${sampleId}`, { method: "DELETE" }),
+  bulkAdd: (studyId: string, versionNo: number, samples: StudySampleBulkItem[]) =>
+    apiFetch<unknown[]>(`/studies/${studyId}/versions/${versionNo}/samples/bulk`, {
+      method: "POST",
+      body: JSON.stringify({ samples }),
+    }),
+  copyFrom: (studyId: string, versionNo: number, sourceVersionId: string) =>
+    apiFetch<unknown[]>(`/studies/${studyId}/versions/${versionNo}/samples/copy-from`, {
+      method: "POST",
+      body: JSON.stringify({ source_version_id: sourceVersionId }),
+    }),
 };
 
 export const designMatrixApi = {
@@ -528,19 +538,6 @@ export interface StudySampleBulkItem {
   default_blind_code?: string | null;
   display_order?: number;
 }
-
-export const samplesApi = {
-  bulkAdd: (studyId: string, versionNo: number, samples: StudySampleBulkItem[]) =>
-    apiFetch<unknown[]>(`/studies/${studyId}/versions/${versionNo}/samples/bulk`, {
-      method: "POST",
-      body: JSON.stringify({ samples }),
-    }),
-  copyFrom: (studyId: string, versionNo: number, sourceVersionId: string) =>
-    apiFetch<unknown[]>(`/studies/${studyId}/versions/${versionNo}/samples/copy-from`, {
-      method: "POST",
-      body: JSON.stringify({ source_version_id: sourceVersionId }),
-    }),
-};
 
 // ── Panels API ────────────────────────────────────────────────────────────────
 

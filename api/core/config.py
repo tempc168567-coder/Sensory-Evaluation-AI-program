@@ -38,6 +38,13 @@ class Settings(BaseSettings):
     smtp_from: str = Field(default="noreply@sensory.local")
     smtp_tls: bool = Field(default=False)
 
+    # MinIO / S3 object storage (empty endpoint = disabled, use local filesystem)
+    minio_endpoint: str = Field(default="", description="host:port, e.g. minio:9000")
+    minio_access_key: str = Field(default="minioadmin")
+    minio_secret_key: str = Field(default="minioadmin")
+    minio_bucket: str = Field(default="sensory-exports")
+    minio_presigned_ttl_hours: int = Field(default=24)
+
     # Runner public URL (used in invitation emails)
     runner_base_url: str = Field(default="http://localhost/run")
 

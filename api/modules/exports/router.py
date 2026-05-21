@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import select
 
 from api.core.config import get_settings
@@ -111,6 +111,10 @@ async def download_export(
             raise NotFound("Export", str(export_id))
         if export.status != "completed":
             raise Validation(errors=[{"path": "status", "code": "not_ready", "message": f"Export is {export.status}"}])
+
+    # Presigned URL stored in DB → redirect browser directly to MinIO
+    if export.download_url and export.download_url.startswith("http"):
+        return RedirectResponse(url=export.download_url, status_code=302)
 
     ext = _EXTENSION.get(export.export_type, ".csv")
     media = _MEDIA_TYPE.get(export.export_type, "text/csv")

@@ -1289,11 +1289,14 @@ function DesignMatrixSection({
   const matrix = matrices[0] as DesignMatrixPublic | undefined;
 
   const [designType, setDesignType] = useState("triangle");
+  const [nPerSession, setNPerSession] = useState(3);
+  const isBib = designType === "balanced_incomplete_block";
+
   const generateMutation = useMutation({
     mutationFn: ({ n, dt }: { n: number; dt: string }) =>
       designMatrixApi.generate(studyId, version.version_no, {
         design_type: dt,
-        parameters: {},
+        parameters: isBib ? { n_per_session: nPerSession } : {},
         n_panelists: n,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qKey }),
@@ -1338,15 +1341,36 @@ function DesignMatrixSection({
             <select
               value={designType}
               onChange={(e) => setDesignType(e.target.value)}
-              style={{ ...s.input, width: 150 }}
+              style={{ ...s.input, width: 200 }}
             >
-              <option value="triangle">Triangle</option>
-              <option value="duo_trio">Duo-Trio</option>
-              <option value="tetrad">Tetrad</option>
-              <option value="two_afc">2-AFC</option>
-              <option value="three_afc">3-AFC</option>
+              <optgroup label="Discrimination">
+                <option value="triangle">Triangle</option>
+                <option value="duo_trio">Duo-Trio</option>
+                <option value="tetrad">Tetrad</option>
+                <option value="two_afc">2-AFC</option>
+                <option value="three_afc">3-AFC</option>
+                <option value="paired_comparison">Paired Comparison</option>
+              </optgroup>
+              <optgroup label="QDA / Consumer">
+                <option value="williams">Williams Latin Square</option>
+                <option value="complete_block">Complete Block</option>
+                <option value="balanced_incomplete_block">Balanced Incomplete Block</option>
+                <option value="random">Random</option>
+              </optgroup>
             </select>
           </label>
+          {isBib && (
+            <label style={{ ...s.label, flexDirection: "row", alignItems: "center", gap: 8 }}>
+              Samples / session
+              <input
+                type="number"
+                min={2}
+                value={nPerSession}
+                onChange={(e) => setNPerSession(Number(e.target.value))}
+                style={{ ...s.input, width: 70 }}
+              />
+            </label>
+          )}
           <label style={{ ...s.label, flexDirection: "row", alignItems: "center", gap: 8 }}>
             Panelists
             <input

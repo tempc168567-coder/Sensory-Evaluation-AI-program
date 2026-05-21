@@ -8,7 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.errors import Conflict, Forbidden, LockedResource, NotFound, Validation
 
-from .design_matrix import generate_triangle_matrix, generate_duo_trio_matrix, generate_tetrad_matrix, generate_two_afc_matrix, generate_three_afc_matrix
+from .design_matrix import (
+    generate_triangle_matrix, generate_duo_trio_matrix,
+    generate_tetrad_matrix, generate_two_afc_matrix,
+    generate_three_afc_matrix, generate_paired_comparison_matrix,
+    generate_complete_block_matrix, generate_williams_matrix,
+    generate_bibd_matrix, generate_random_qda_matrix,
+)
 from .models import DesignMatrix, Deployment, Question, QuestionOption, StudySample, StudyVersion
 from .question_configs import discrimination_types, validate_question_config
 from .repository import (
@@ -277,7 +283,7 @@ class DesignMatrixService:
     ) -> DesignMatrix:
         sv = await self._assert_draft(study_id, version_no)
 
-        _DISC_TYPES = {"triangle", "duo_trio", "tetrad", "two_afc", "three_afc"}
+        _DISC_TYPES = {"triangle", "duo_trio", "tetrad", "two_afc", "three_afc", "paired_comparison"}
         if payload.design_type in _DISC_TYPES:
             study_samples = await self.ss_repo.list(sv.id)
             if len(study_samples) < 2:
@@ -317,6 +323,61 @@ class DesignMatrixService:
                     sample_pair=sample_ids,
                     random_seed=payload.random_seed,
                 )
+            elif payload.design_type == "paired_comparison":
+                result = generate_paired_comparison_matrix(
+                    n_panelists=payload.n_panelists,
+                    sample_pair=sample_ids,
+                    random_seed=payload.random_seed,
+                )
+
+            dm = DesignMatrix(
+                id=uuid4(),
+                study_version_id=sv.id,
+                design_type=payload.design_type,
+                parameters=result["parameters"],
+                assignment_table=result["assignment_table"],
+                generated_at=datetime.now(timezone.utc),
+            )
+        elif payload.design_type in {"williams", "complete_block", "balanced_incomplete_block", "random"}:
+            study_samples = await self.ss_repo.list(sv.id)
+            if len(study_samples) < 2:
+                raise Validation(errors=[{"path": "study_samples", "code": "too_few",
+                                          "message": "QDA design needs at least 2 study samples"}])
+            all_sample_ids = [str(ss.id) for ss in study_samples]
+
+            if payload.design_type == "complete_block":
+                result = generate_complete_block_matrix(
+                    n_panelists=payload.n_panelists,
+                    sample_ids=all_sample_ids,
+                    random_seed=payload.random_seed,
+                )
+            elif payload.design_type == "williams":
+                result = generate_williams_matrix(
+                    n_panelists=payload.n_panelists,
+                    sample_ids=all_sample_ids,
+                    random_seed=payload.random_seed,
+                )
+            elif payload.design_type == "balanced_incomplete_block":
+                n_per = payload.parameters.get("n_per_session")
+                if not n_per or not isinstance(n_per, int) or n_per < 2:
+                    raise Validation(errors=[{"path": "parameters.n_per_session", "code": "required",
+                                              "message": "n_per_session (integer ≥ 2) is required for BIB design"}])
+                try:
+                    result = generate_bibd_matrix(
+                        n_panelists=payload.n_panelists,
+                        sample_ids=all_sample_ids,
+                        n_per_session=n_per,
+                        random_seed=payload.random_seed,
+                    )
+                except ValueError as exc:
+                    raise Validation(errors=[{"path": "parameters.n_per_session", "code": "invalid",
+                                              "message": str(exc)}]) from exc
+            elif payload.design_type == "random":
+                result = generate_random_qda_matrix(
+                    n_panelists=payload.n_panelists,
+                    sample_ids=all_sample_ids,
+                    random_seed=payload.random_seed,
+                )
 
             dm = DesignMatrix(
                 id=uuid4(),
@@ -328,7 +389,7 @@ class DesignMatrixService:
             )
         else:
             raise Validation(errors=[{"path": "design_type", "code": "unsupported",
-                                      "message": f"Design type '{payload.design_type}' not yet implemented"}])
+                                      "message": f"Design type '{payload.design_type}' not supported"}])
 
         return await self.dm_repo.create(dm)
 

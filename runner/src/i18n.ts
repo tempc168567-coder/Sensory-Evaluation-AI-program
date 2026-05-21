@@ -194,7 +194,7 @@ const T: Record<Locale, Record<string, string>> = {
     confirm: "Bestätigen",
     selected_feedback: "Ausgewählt: {val} — {label}",
     type_here: "Antwort hier eingeben…",
-    unsupported_type: "Fragetyp „{type}" wird in diesem Runner noch nicht unterstützt.",
+    unsupported_type: 'Fragetyp „{type}“ wird in diesem Runner noch nicht unterstützt.',
   },
 };
 

@@ -17,6 +17,7 @@ from sqlalchemy import text
 
 from api.core.db import system_session
 from api.core.logging import configure_logging, get_logger
+from api.core.storage import upload_and_sign
 
 EXPORT_DIR = Path(os.environ.get("EXPORT_DIR", "/tmp/sensory-exports"))
 
@@ -65,8 +66,16 @@ async def _run_export_async(export_id: UUID) -> None:
             else:
                 raise ValueError(f"Unsupported combination: resource_type='{rtype}' export_type='{etype}'")
 
+            # Try MinIO upload; fall back to local-file serving if unavailable.
+            object_key = f"exports/{export_id}{file_path.suffix}"
+            presigned = upload_and_sign(file_path, object_key)
+            if presigned:
+                download_url = presigned
+                file_path.unlink(missing_ok=True)
+            else:
+                download_url = f"/api/v1/exports/{export_id}/download"
+
             expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
-            download_url = f"/api/v1/exports/{export_id}/download"
 
             await db.execute(
                 text(

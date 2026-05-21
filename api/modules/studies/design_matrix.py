@@ -1,6 +1,6 @@
 """Design matrix generators for discrimination tests.
 
-Triangle / Duo-trio / Tetrad / 2-AFC / 3-AFC.
+Triangle / Duo-trio / Tetrad / 2-AFC / 3-AFC / Paired-comparison.
 
 assignment_table row schema (common fields):
   slot          int   sequential panelist slot number
@@ -11,7 +11,7 @@ assignment_table row schema (common fields):
   group_b_codes list | None        for tetrad: blind_codes belonging to sample B
 """
 import random
-from itertools import cycle, islice
+from itertools import combinations, cycle, islice
 from typing import Any
 
 
@@ -275,3 +275,235 @@ def generate_three_afc_matrix(
         "random_seed": random_seed,
     }
     return {"parameters": parameters, "assignment_table": assignment_table}
+
+
+# ── Paired comparison ─────────────────────────────────────────────────────────
+# 2 cups: one from each sample, counterbalanced AB / BA presentation order.
+# No inherently "correct" cup; correct_blind_code records sample A's code so
+# Bradley-Terry / binomial analyses can tally A-wins vs B-wins.
+
+def generate_paired_comparison_matrix(
+    n_panelists: int,
+    sample_pair: list[str],   # [study_sample_id_A, study_sample_id_B]
+    random_seed: int | None = None,
+) -> dict[str, Any]:
+    if random_seed is not None:
+        random.seed(random_seed)
+
+    sid_a, sid_b = sample_pair[0], sample_pair[1]
+    order_cycle = cycle([["A", "B"], ["B", "A"]])
+
+    assignment_table: list[dict[str, Any]] = []
+    for slot in range(1, n_panelists + 1):
+        ab_order = next(order_cycle)
+        order = [sid_a if label == "A" else sid_b for label in ab_order]
+        codes = _generate_blind_codes(2)
+
+        a_idx = order.index(sid_a)
+        correct_blind_code = str(codes[a_idx])
+
+        assignment_table.append({
+            "slot": slot,
+            "panelist_id": None,
+            "order": ab_order,
+            "sample_ids": order,
+            "blind_codes": codes,
+            "correct_blind_code": correct_blind_code,
+            "group_a_codes": None,
+            "group_b_codes": None,
+        })
+
+    parameters = {
+        "n_panelists": n_panelists,
+        "sample_pair": sample_pair,
+        "random_seed": random_seed,
+    }
+    return {"parameters": parameters, "assignment_table": assignment_table}
+
+
+# =============================================================================
+# QDA / Consumer design matrices
+# Generators here accept ALL study_sample_ids (not just a pair).
+# assignment_table row: slot, panelist_id, sample_ids, blind_codes,
+#                       correct_blind_code (always None for QDA)
+# =============================================================================
+
+
+# ── Complete block ──────────────────────────────────────────────────────────
+# Every panelist evaluates all samples.
+# Presentation order is a cyclic rotation so each position is covered equally.
+
+def generate_complete_block_matrix(
+    n_panelists: int,
+    sample_ids: list[str],
+    random_seed: int | None = None,
+) -> dict[str, Any]:
+    if random_seed is not None:
+        random.seed(random_seed)
+
+    k = len(sample_ids)
+    base = list(range(k))
+    random.shuffle(base)
+
+    assignment_table: list[dict[str, Any]] = []
+    for slot in range(1, n_panelists + 1):
+        rotation = (slot - 1) % k
+        order_idx = base[rotation:] + base[:rotation]
+        order = [sample_ids[i] for i in order_idx]
+        codes = _generate_blind_codes(k)
+        assignment_table.append({
+            "slot": slot,
+            "panelist_id": None,
+            "sample_ids": order,
+            "blind_codes": codes,
+            "correct_blind_code": None,
+        })
+
+    return {
+        "parameters": {"n_panelists": n_panelists, "n_samples": k, "random_seed": random_seed},
+        "assignment_table": assignment_table,
+    }
+
+
+# ── Williams Latin Square ───────────────────────────────────────────────────
+# Balanced carry-over design: each sample appears in every position and
+# precedes every other sample equally often.
+# k even → k rows; k odd → 2k rows (square + mirror).
+
+def _williams_first_row(k: int) -> list[int]:
+    """Pattern: 0, 1, k-1, 2, k-2, 3, k-3, ..."""
+    row: list[int] = [0]
+    lo, hi = 1, k - 1
+    take_lo = True
+    while len(row) < k:
+        row.append(lo if take_lo else hi)
+        if take_lo:
+            lo += 1
+        else:
+            hi -= 1
+        take_lo = not take_lo
+    return row
+
+
+def _williams_rows(k: int) -> list[list[int]]:
+    first = _williams_first_row(k)
+    rows = [[(x + i) % k for x in first] for i in range(k)]
+    if k % 2 == 1:
+        rows += [[(k - 1 - x + i) % k for x in first] for i in range(k)]
+    return rows
+
+
+def generate_williams_matrix(
+    n_panelists: int,
+    sample_ids: list[str],
+    random_seed: int | None = None,
+) -> dict[str, Any]:
+    if random_seed is not None:
+        random.seed(random_seed)
+
+    k = len(sample_ids)
+    rows = _williams_rows(k)
+    row_cycle = cycle(rows)
+
+    assignment_table: list[dict[str, Any]] = []
+    for slot in range(1, n_panelists + 1):
+        row = next(row_cycle)
+        order = [sample_ids[i] for i in row]
+        codes = _generate_blind_codes(k)
+        assignment_table.append({
+            "slot": slot,
+            "panelist_id": None,
+            "sample_ids": order,
+            "blind_codes": codes,
+            "correct_blind_code": None,
+        })
+
+    return {
+        "parameters": {
+            "n_panelists": n_panelists,
+            "n_samples": k,
+            "n_square_rows": len(rows),
+            "random_seed": random_seed,
+        },
+        "assignment_table": assignment_table,
+    }
+
+
+# ── Balanced Incomplete Block ───────────────────────────────────────────────
+# Each panelist evaluates n_per_session of n_samples samples.
+# Uses all C(n_samples, n_per_session) blocks cycled for maximum pair balance.
+
+def generate_bibd_matrix(
+    n_panelists: int,
+    sample_ids: list[str],
+    n_per_session: int,
+    random_seed: int | None = None,
+) -> dict[str, Any]:
+    if random_seed is not None:
+        random.seed(random_seed)
+
+    k = len(sample_ids)
+    if n_per_session >= k:
+        raise ValueError(f"n_per_session ({n_per_session}) must be < n_samples ({k})")
+    if n_per_session < 2:
+        raise ValueError("n_per_session must be at least 2")
+
+    all_blocks = list(combinations(range(k), n_per_session))
+    random.shuffle(all_blocks)
+    block_cycle = cycle(all_blocks)
+
+    assignment_table: list[dict[str, Any]] = []
+    for slot in range(1, n_panelists + 1):
+        block_idx = list(next(block_cycle))
+        random.shuffle(block_idx)
+        order = [sample_ids[i] for i in block_idx]
+        codes = _generate_blind_codes(n_per_session)
+        assignment_table.append({
+            "slot": slot,
+            "panelist_id": None,
+            "sample_ids": order,
+            "blind_codes": codes,
+            "correct_blind_code": None,
+        })
+
+    return {
+        "parameters": {
+            "n_panelists": n_panelists,
+            "n_samples": k,
+            "n_per_session": n_per_session,
+            "n_blocks_available": len(all_blocks),
+            "random_seed": random_seed,
+        },
+        "assignment_table": assignment_table,
+    }
+
+
+# ── Random ──────────────────────────────────────────────────────────────────
+# Each panelist evaluates all samples in an independently random order.
+
+def generate_random_qda_matrix(
+    n_panelists: int,
+    sample_ids: list[str],
+    random_seed: int | None = None,
+) -> dict[str, Any]:
+    if random_seed is not None:
+        random.seed(random_seed)
+
+    k = len(sample_ids)
+    assignment_table: list[dict[str, Any]] = []
+    for slot in range(1, n_panelists + 1):
+        order = list(sample_ids)
+        random.shuffle(order)
+        codes = _generate_blind_codes(k)
+        assignment_table.append({
+            "slot": slot,
+            "panelist_id": None,
+            "sample_ids": order,
+            "blind_codes": codes,
+            "correct_blind_code": None,
+        })
+
+    return {
+        "parameters": {"n_panelists": n_panelists, "n_samples": k, "random_seed": random_seed},
+        "assignment_table": assignment_table,
+    }
