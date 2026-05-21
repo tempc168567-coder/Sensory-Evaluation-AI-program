@@ -14,6 +14,19 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # If the baseline created the old tstzrange-based table, drop it so we can
+    # recreate with the simpler slot_time design the application code expects.
+    op.execute(sa.text("""
+        DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'schedule_slots' AND column_name = 'slot'
+          ) THEN
+            DROP TABLE schedule_slots CASCADE;
+          END IF;
+        END$$
+    """))
     op.execute(sa.text("""
         CREATE TABLE IF NOT EXISTS schedule_slots (
           id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

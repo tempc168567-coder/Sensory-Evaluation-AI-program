@@ -29,7 +29,7 @@ CREATE TYPE membership_status  AS ENUM ('candidate','in_training','trained','act
 CREATE TYPE performance_metric_kind AS ENUM (
   'discrimination','repeatability','agreement_with_panel','panelist_F','panelist_RV'
 );
-CREATE TYPE schedule_status    AS ENUM ('invited','confirmed','declined','attended','no_show','cancelled');
+-- schedule_status enum removed — schedule_slots.status is now plain TEXT ('open','booked','cancelled')
 CREATE TYPE notification_channel AS ENUM ('email','sms','push','in_app');
 CREATE TYPE tds_event          AS ENUM ('start','dominant','stop');
 
@@ -337,19 +337,16 @@ CREATE INDEX idx_perf_study      ON performance_metrics(study_version_id);
 -- =============================================================================
 
 CREATE TABLE schedule_slots (
-  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  deployment_id  UUID NOT NULL REFERENCES deployments(id) ON DELETE CASCADE,
-  panelist_id    UUID NOT NULL REFERENCES panelists(id),
-  booth_label    TEXT,
-  slot           TSTZRANGE NOT NULL,
-  status         schedule_status NOT NULL DEFAULT 'invited',
-  invited_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  confirmed_at   TIMESTAMPTZ,
-  attended_at    TIMESTAMPTZ,
-  EXCLUDE USING gist (panelist_id WITH =, slot WITH &&)
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  deployment_id UUID NOT NULL REFERENCES deployments(id) ON DELETE CASCADE,
+  panelist_id   UUID REFERENCES panelists(id),
+  booth_label   TEXT NOT NULL,
+  slot_time     TIMESTAMPTZ NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'open',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (deployment_id, booth_label, slot_time)
 );
-CREATE INDEX idx_schedule_deployment ON schedule_slots(deployment_id);
-CREATE INDEX idx_schedule_panelist   ON schedule_slots(panelist_id);
+CREATE INDEX idx_schedule_slots_deployment ON schedule_slots(deployment_id, slot_time);
 
 CREATE TABLE notifications (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
