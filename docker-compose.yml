@@ -19,6 +19,14 @@ x-app-base: &app-base
     db: { condition: service_healthy }
     redis: { condition: service_healthy }
 
+x-worker-healthcheck: &worker-healthcheck
+  healthcheck:
+    test: ["CMD", "python", "-c", "import redis; redis.from_url('redis://redis:6379/0').ping()"]
+    interval: 30s
+    timeout: 5s
+    start_period: 10s
+    retries: 3
+
 services:
   db:
     image: postgres:15-alpine
@@ -76,27 +84,27 @@ services:
       - import-data:/tmp/sensory-imports
 
   worker-analysis:
-    <<: *app-base
+    <<: [*app-base, *worker-healthcheck]
     command: rq worker analysis --url redis://redis:6379/0
     volumes:
       - ./api:/app/api
 
   worker-exports:
-    <<: *app-base
+    <<: [*app-base, *worker-healthcheck]
     command: rq worker exports --url redis://redis:6379/0
     volumes:
       - ./api:/app/api
       - export-data:/tmp/sensory-exports
 
   worker-panelists:
-    <<: *app-base
+    <<: [*app-base, *worker-healthcheck]
     command: rq worker panelists --url redis://redis:6379/0
     volumes:
       - ./api:/app/api
       - import-data:/tmp/sensory-imports
 
   worker-invitations:
-    <<: *app-base
+    <<: [*app-base, *worker-healthcheck]
     command: rq worker invitations --url redis://redis:6379/0
     environment:
       DATABASE_URL: postgresql+asyncpg://sensory:sensory@db:5432/sensory
