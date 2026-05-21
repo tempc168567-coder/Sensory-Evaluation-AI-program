@@ -3,7 +3,8 @@ from typing import Any
 from uuid import UUID
 
 import bcrypt as _bcrypt
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 
 from api.core.config import get_settings
 

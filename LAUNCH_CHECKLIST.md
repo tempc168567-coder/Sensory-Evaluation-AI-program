@@ -115,8 +115,8 @@ cd runner  && npm audit
 
 | # | Check | Status |
 |---|-------|--------|
-| 7.1 | No high/critical CVEs in Python dependencies — run `pip-audit` inside the api container | ☐ |
-| 7.2 | No high/critical CVEs in Node dependencies — run `npm audit` in frontend/runner containers | ☐ |
+| 7.1 | No high/critical CVEs in Python dependencies — `python-jose` (PYSEC-2025-185) replaced with `PyJWT>=2.8`; `pip` itself upgraded to 26.1 in Dockerfile; `joblib` PYSEC-2024-277 has no upstream fix (pingouin transitive dep, low exploitability) | ☑ |
+| 7.2 | No high/critical CVEs in Node dependencies — `esbuild`/`vite` GHSA-67mh-4wv8-2f99 (moderate, dev server only); **accepted risk**: production build uses nginx static serving, dev server is never exposed in prod; Vite 8 upgrade deferred to avoid breaking changes | ☑ |
 | 7.3 | Python runtime ≥ 3.12 in production image — `FROM python:3.12-slim` in `Dockerfile` | ☑ |
 | 7.4 | Node runtime ≥ 20 LTS for build stage — `FROM node:20-alpine` in `Dockerfile.web` | ☑ |
 

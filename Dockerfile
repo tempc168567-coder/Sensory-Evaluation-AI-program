@@ -4,6 +4,8 @@ FROM python:3.12-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+RUN pip install --upgrade "pip>=26.1"
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential libpq-dev \
       libpango1.0-dev libcairo2-dev libgdk-pixbuf-2.0-dev libffi-dev pkg-config \

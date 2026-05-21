@@ -133,6 +133,8 @@ services:
       - ./frontend:/app
     environment:
       - VITE_API_BASE=/api/v1
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
 
   runner:
     image: node:20-alpine
@@ -142,6 +144,8 @@ services:
       - ./runner:/app
     environment:
       - VITE_API_BASE=/api/v1
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
 
   nginx:
     image: nginx:alpine
