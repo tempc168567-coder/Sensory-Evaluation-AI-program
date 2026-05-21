@@ -72,22 +72,21 @@ restore:
 	  backup restore.sh $(FILENAME)
 
 # Quarterly restore drill — restores the latest backup into a throw-away
-# `sensory_drill` database and runs migrations to verify integrity.
+# `sensory_drill` database, verifies schema integrity, then drops it.
+# Works against both dev (docker compose) and prod (docker-compose.prod.yml).
 # Exits non-zero if any step fails; safe to schedule in CI.
 restore-drill:
-	@echo "=== Quarterly restore drill ==="
-	docker compose -f docker-compose.prod.yml exec db \
-	  sh -c 'PGPASSWORD=$$POSTGRES_PASSWORD psql -U $$POSTGRES_USER -c "DROP DATABASE IF EXISTS sensory_drill; CREATE DATABASE sensory_drill;"'
-	docker compose -f docker-compose.prod.yml run --rm \
-	  -e DB_NAME=sensory_drill \
-	  -e RESTORE_FORCE=1 \
-	  backup restore.sh
-	docker compose -f docker-compose.prod.yml run --rm \
-	  -e DATABASE_URL=postgresql+asyncpg://$$DB_USER:$$DB_PASSWORD@db:5432/sensory_drill \
-	  migrate alembic upgrade head
-	docker compose -f docker-compose.prod.yml exec db \
-	  sh -c 'PGPASSWORD=$$POSTGRES_PASSWORD psql -U $$POSTGRES_USER -c "DROP DATABASE sensory_drill;"'
-	@echo "=== Drill passed ==="
+	docker compose -f docker-compose.prod.yml run --rm backup restore-drill.sh
+
+restore-drill-dev:
+	docker compose run --rm \
+	  -e DB_HOST=db -e DB_PORT=5432 -e DB_USER=sensory \
+	  -e DB_PASSWORD=sensory -e DB_NAME=sensory \
+	  -e MINIO_ENDPOINT=minio:9000 \
+	  -e MINIO_ACCESS_KEY=minioadmin -e MINIO_SECRET_KEY=minioadmin \
+	  -e BACKUP_BUCKET=sensory-backups \
+	  --entrypoint restore-drill.sh \
+	  backup
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
 

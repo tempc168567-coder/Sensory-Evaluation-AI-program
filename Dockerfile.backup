@@ -1,18 +1,18 @@
 # Sensory Platform — backup service image.
 # Contains pg_dump/psql (from postgres:15-alpine) and mc (MinIO client).
-FROM postgres:15-alpine AS base
+# mc is copied from the official minio/mc image to avoid fragile curl downloads.
+FROM minio/mc:latest AS mc-binary
 
-# Install bash + mc
-RUN apk add --no-cache bash curl && \
-    ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/') && \
-    curl -sSfL \
-      "https://dl.min.io/client/mc/release/linux-musl-${ARCH}/mc" \
-      -o /usr/local/bin/mc && \
-    chmod +x /usr/local/bin/mc
+FROM postgres:15-alpine
 
-COPY scripts/backup.sh  /usr/local/bin/backup.sh
-COPY scripts/restore.sh /usr/local/bin/restore.sh
-RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/restore.sh
+RUN apk add --no-cache bash
+
+COPY --from=mc-binary /usr/bin/mc /usr/local/bin/mc
+
+COPY scripts/backup.sh       /usr/local/bin/backup.sh
+COPY scripts/restore.sh      /usr/local/bin/restore.sh
+COPY scripts/restore-drill.sh /usr/local/bin/restore-drill.sh
+RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/restore.sh /usr/local/bin/restore-drill.sh
 
 # Run backup every 6 hours; sleep keeps the container alive between runs.
 CMD ["/bin/bash", "-c", "while true; do backup.sh; sleep 21600; done"]

@@ -1,0 +1,83 @@
+name: Backup Restore Drill
+
+# Quarterly schedule + on-demand.
+# Validates the full backup → restore → integrity-check cycle in CI
+# using the same Dockerfile.backup and scripts as production.
+on:
+  schedule:
+    - cron: "0 3 1-7 1,4,7,10 2"   # first Tue of Jan/Apr/Jul/Oct at 03:00 UTC
+  workflow_dispatch:
+
+jobs:
+  drill:
+    name: Restore integrity drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: sensory
+          POSTGRES_PASSWORD: sensory
+          POSTGRES_DB: sensory
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            -p 9000:9000 \
+            minio/minio server /data
+          timeout 30 bash -c 'until curl -sf http://localhost:9000/minio/health/live; do sleep 1; done'
+          echo "MinIO ready"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies and apply migrations
+        run: |
+          pip install ".[dev]"
+          DATABASE_URL=postgresql://sensory:sensory@localhost:5432/sensory \
+            alembic upgrade head
+
+      - name: Build backup image
+        run: docker build -f Dockerfile.backup -t sensory-backup .
+
+      - name: Run backup
+        run: |
+          docker run --rm --network host \
+            -e DB_HOST=localhost \
+            -e DB_PORT=5432 \
+            -e DB_USER=sensory \
+            -e DB_PASSWORD=sensory \
+            -e DB_NAME=sensory \
+            -e MINIO_ENDPOINT=localhost:9000 \
+            -e MINIO_ACCESS_KEY=minioadmin \
+            -e MINIO_SECRET_KEY=minioadmin \
+            -e BACKUP_BUCKET=sensory-backups \
+            sensory-backup backup.sh
+
+      - name: Run restore drill
+        run: |
+          docker run --rm --network host \
+            -e DB_HOST=localhost \
+            -e DB_PORT=5432 \
+            -e DB_USER=sensory \
+            -e DB_PASSWORD=sensory \
+            -e DB_NAME=sensory \
+            -e MINIO_ENDPOINT=localhost:9000 \
+            -e MINIO_ACCESS_KEY=minioadmin \
+            -e MINIO_SECRET_KEY=minioadmin \
+            -e BACKUP_BUCKET=sensory-backups \
+            sensory-backup restore-drill.sh
