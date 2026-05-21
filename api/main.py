@@ -44,12 +44,21 @@ from api.modules.admin.router import router as admin_router
 async def _lifespan(app: FastAPI):
     settings = get_settings()
     log = get_logger()
+    _WEAK_SECRETS = frozenset({
+        "dev-secret-change-me",
+        "dev-only-change-in-prod",
+        "CHANGE_ME_at_least_32_random_chars",
+    })
     if settings.app_env == "prod":
-        if settings.jwt_secret == "dev-secret-change-me":
+        if settings.jwt_secret in _WEAK_SECRETS or len(settings.jwt_secret) < 32:
             raise RuntimeError(
-                "FATAL: JWT_SECRET is the default dev value. "
-                "Set the JWT_SECRET environment variable before running in production."
+                "FATAL: JWT_SECRET is weak or a known placeholder. "
+                "Set a strong JWT_SECRET (≥32 chars) before running in production."
             )
+        if settings.smtp_host in ("mailhog", "localhost", "127.0.0.1", ""):
+            log.warning("smtp_dev_host_in_prod", smtp_host=settings.smtp_host)
+        if settings.runner_base_url in ("http://localhost/run", "https://yourdomain.com/run"):
+            log.warning("runner_base_url_not_configured", url=settings.runner_base_url)
         if "*" in settings.cors_origins:
             log.warning("cors_wildcard_in_prod", cors_origins=settings.cors_origins)
     task = asyncio.create_task(metrics_background_loop())

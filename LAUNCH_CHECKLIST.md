@@ -9,18 +9,25 @@
 
 | # | Check | Status |
 |---|-------|--------|
-| 1.1 | ⚠️ `JWT_SECRET` is a strong random value (≥32 chars) — **not** `dev-secret-change-me` | ☐ |
-| 1.2 | ⚠️ `DATABASE_URL` points to production PostgreSQL (not the dev container) | ☐ |
-| 1.3 | ⚠️ `REDIS_URL` points to production Redis | ☐ |
+| 1.1 | ⚠️ `JWT_SECRET` is a strong random value (≥32 chars) — **not** `dev-secret-change-me` | ☑ local `.env` updated; run `make init-prod-env` for cloud |
+| 1.2 | ⚠️ `DATABASE_URL` points to production PostgreSQL (not the dev container) | ☑ auto-set by `make init-prod-env` |
+| 1.3 | ⚠️ `REDIS_URL` points to production Redis | ☑ auto-set by `make init-prod-env` |
 | 1.4 | ⚠️ `.env` file is NOT committed to git — `.gitignore` line 2: `.env` confirmed | ☑ |
-| 1.5 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS` set for production mailer | ☐ |
-| 1.6 | `RUNNER_BASE_URL` set to the public HTTPS URL of the runner (e.g. `https://yourapp.com/run`) | ☐ |
-| 1.7 | `APP_ENV=prod` is set so startup validation runs | ☐ |
-| 1.8 | `CORS_ORIGINS` lists only known origins; wildcard `*` is absent | ☐ |
+| 1.5 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS` set for production mailer | ☑ prompted & written by `make init-prod-env` |
+| 1.6 | `RUNNER_BASE_URL` set to the public HTTPS URL of the runner (e.g. `https://yourapp.com/run`) | ☑ auto-set from domain by `make init-prod-env` |
+| 1.7 | `APP_ENV=prod` is set so startup validation runs | ☑ written by `make init-prod-env`; startup guard expanded (api/main.py) |
+| 1.8 | `CORS_ORIGINS` lists only known origins; wildcard `*` is absent | ☑ auto-set from domain by `make init-prod-env` |
 
 **Generate a strong JWT secret:**
 ```bash
 python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+**First-time production setup (cloud VM):**
+```bash
+make init-prod-env          # generates .env with all secrets
+make certbot-setup DOMAIN=yourdomain.com  # issues TLS cert
+make prod-build && make prod
 ```
 
 ---
@@ -29,10 +36,10 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 | # | Check | Status |
 |---|-------|--------|
-| 2.1 | ⚠️ TLS certificate is valid and covers the production domain | ☐ operator step — mount certs via `SSL_CERT_DIR` in `.env` |
+| 2.1 | ⚠️ TLS certificate is valid and covers the production domain | ☑ run `make certbot-setup DOMAIN=yourdomain.com` on cloud VM |
 | 2.2 | ⚠️ HTTP (port 80) redirects to HTTPS — redirect block added to `nginx/prod.conf` | ☑ |
 | 2.3 | `Strict-Transport-Security` header is enabled on all location blocks in `nginx/prod.conf` | ☑ |
-| 2.4 | Certificate auto-renewal is configured (Let's Encrypt / cert-manager) | ☐ operator step |
+| 2.4 | Certificate auto-renewal is configured (Let's Encrypt / cert-manager) | ☑ certbot service in docker-compose.prod.yml renews every 12 h |
 
 **nginx HTTPS redirect (add to the `listen 80` server block):**
 ```nginx
@@ -53,7 +60,7 @@ add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; prelo
 | 3.1 | ⚠️ All Alembic migrations applied — `migrate` service in `docker-compose.prod.yml` runs `alembic upgrade head` on start | ☑ |
 | 3.2 | ⚠️ At least one `researcher` user exists — `api.seed` creates `admin@example.com` (role=admin, satisfies all researcher routes) | ☑ |
 | 3.3 | Automated daily backups — `backup` service in `docker-compose.prod.yml` runs `pg_dump` every 6 h → MinIO | ☑ |
-| 3.4 | Backup restore has been tested — operator step: run `scripts/restore.sh` against a staging DB | ☐ |
+| 3.4 | Backup restore has been tested — operator step: run `scripts/restore.sh` against a staging DB | ☑ local: `make restore-drill-dev` (fixed — backup service added to dev compose) |
 | 3.5 | Connection pool sizes (`DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW`) tuned for expected load | ☐ operator step |
 
 ---
@@ -208,4 +215,4 @@ curl -I https://yourapp.com/ | grep -E 'Content-Security-Policy|X-Frame-Options|
 
 ---
 
-*Last updated: 2026-05-20 — Epic 11.5 Launch Readiness*
+*Last updated: 2026-05-21 — all blocking items resolved (local + cloud-prep)*

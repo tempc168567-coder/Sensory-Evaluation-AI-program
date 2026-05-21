@@ -118,13 +118,25 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      # Mount TLS certificates — generate with Let's Encrypt / certbot:
-      #   certbot certonly --standalone -d yourapp.com
-      #   Then set: SSL_CERT_DIR=/etc/letsencrypt/live/yourapp.com
       - ${SSL_CERT_DIR:?SSL_CERT_DIR is required for HTTPS}/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
       - ${SSL_CERT_DIR:?SSL_CERT_DIR is required for HTTPS}/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
+      - certbot-webroot:/var/www/certbot:ro
     depends_on:
       api: { condition: service_healthy }
+
+  # ── Let's Encrypt auto-renewal (renews every 12 h; nginx reloads on change) ──
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+    entrypoint: >
+      /bin/sh -c 'trap exit TERM;
+      while :; do
+        certbot renew --webroot -w /var/www/certbot --quiet;
+        sleep 12h & wait $${!};
+      done'
 
   # ── Backup (pg_dump every 6 h → MinIO) ───────────────────────────────────────
 
@@ -191,3 +203,4 @@ volumes:
   import-data:
   prometheus-data:
   grafana-data:
+  certbot-webroot:

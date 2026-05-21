@@ -118,6 +118,26 @@ services:
     volumes:
       - ./api:/app/api
 
+  backup:
+    build:
+      context: .
+      dockerfile: Dockerfile.backup
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: sensory
+      DB_PASSWORD: sensory
+      DB_NAME: sensory
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      BACKUP_BUCKET: sensory-backups
+      BACKUP_RETENTION_DAYS: "7"
+    depends_on:
+      db:    { condition: service_healthy }
+      minio: { condition: service_healthy }
+    profiles: ["backup"]
+
   mailhog:
     image: mailhog/mailhog:latest
     ports:

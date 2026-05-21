@@ -1,4 +1,5 @@
-.PHONY: dev dev-build prod prod-build prod-down prod-logs migrate seed shell-api
+.PHONY: dev dev-build prod prod-build prod-down prod-logs migrate seed shell-api \
+        init-prod-env certbot-setup restore-drill-dev
 
 # ── Development ───────────────────────────────────────────────────────────────
 
@@ -51,6 +52,18 @@ shell-db:
 gen-secret:
 	python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
+# ── Production setup helpers ──────────────────────────────────────────────────
+
+# Generates a production .env with all secrets auto-filled.
+# Usage: make init-prod-env
+init-prod-env:
+	bash scripts/init-prod-env.sh
+
+# Issues a Let's Encrypt TLS certificate for the given domain.
+# Usage: make certbot-setup DOMAIN=yourdomain.com [EMAIL=admin@yourdomain.com]
+certbot-setup:
+	bash scripts/certbot-setup.sh $(DOMAIN) $(EMAIL)
+
 # ── Backup & Restore ──────────────────────────────────────────────────────────
 
 # Trigger an immediate pg_dump (the backup service normally runs every 6 h).
@@ -79,7 +92,7 @@ restore-drill:
 	docker compose -f docker-compose.prod.yml run --rm backup restore-drill.sh
 
 restore-drill-dev:
-	docker compose run --rm \
+	docker compose --profile backup run --rm \
 	  -e DB_HOST=db -e DB_PORT=5432 -e DB_USER=sensory \
 	  -e DB_PASSWORD=sensory -e DB_NAME=sensory \
 	  -e MINIO_ENDPOINT=minio:9000 \
