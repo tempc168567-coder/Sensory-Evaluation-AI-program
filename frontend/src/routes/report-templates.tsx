@@ -6,6 +6,7 @@ import {
   reportTemplatesApi,
   type ReportTemplatePublic,
 } from "../api/editor";
+import { bi, zh } from "../lib/i18n";
 
 export const reportTemplatesRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -38,31 +39,31 @@ function ReportTemplatesPage() {
   return (
     <div style={s.page}>
       <header style={s.nav}>
-        <div style={s.navBrand}>Sensory Platform</div>
+        <div style={s.navBrand}>{bi("app_name")}</div>
         <nav style={s.navLinks}>
-          <Link to="/dashboard" style={s.navLink}>Dashboard</Link>
-          <Link to="/studies" style={s.navLink}>Studies</Link>
-          <Link to="/panelists" style={s.navLink}>Panelists</Link>
-          <span style={s.navActive}>Report Templates</span>
+          <Link to="/dashboard" style={s.navLink}>{bi("nav_dashboard")}</Link>
+          <Link to="/studies" style={s.navLink}>{bi("nav_studies")}</Link>
+          <Link to="/panelists" style={s.navLink}>{bi("nav_panelists")}</Link>
+          <span style={s.navActive}>{bi("nav_templates")}</span>
         </nav>
       </header>
 
       <main style={s.main}>
         <div style={s.pageHeader}>
           <div>
-            <h1 style={s.h1}>Report Templates</h1>
+            <h1 style={s.h1}>{bi("report_templates")}</h1>
             <p style={s.subtitle}>
               Customize PDF exports with org-level CSS overrides and header branding.
               The <strong>default</strong> template is automatically applied to all exports.
             </p>
           </div>
           <button onClick={() => { setEditing(null); setShowForm(true); }} style={s.btnPrimary}>
-            + New Template
+            + New {bi("template")}
           </button>
         </div>
 
         {isLoading ? (
-          <p style={s.muted}>Loading…</p>
+          <p style={s.muted}>{bi("loading")}</p>
         ) : templates.length === 0 ? (
           <div style={s.emptyState}>
             <p>No templates yet. Create one to override the default PDF styling.</p>
@@ -126,12 +127,12 @@ function TemplateCard({
         </div>
         <div style={s.cardActions}>
           {!template.is_default && (
-            <button onClick={onSetDefault} style={s.btnGhost} title="Set as default">
-              ☆ Set default
+            <button onClick={onSetDefault} style={s.btnGhost} title={zh("set_as_default")}>
+              ☆ {bi("set_as_default")}
             </button>
           )}
-          <button onClick={onEdit} style={s.btnGhost}>Edit</button>
-          <button onClick={onDelete} style={s.btnDanger}>Delete</button>
+          <button onClick={onEdit} style={s.btnGhost}>{bi("edit")}</button>
+          <button onClick={onDelete} style={s.btnDanger}>{bi("delete")}</button>
         </div>
       </div>
       <div style={s.cardMeta}>
@@ -203,7 +204,7 @@ function TemplateFormModal({
     <div style={s.overlay} onClick={onClose}>
       <div style={s.modal} onClick={(e) => e.stopPropagation()}>
         <div style={s.modalHeader}>
-          <h2 style={s.modalTitle}>{initial ? "Edit Template" : "New Template"}</h2>
+          <h2 style={s.modalTitle}>{initial ? `${bi("edit")} ${bi("template")}` : `New ${bi("template")}`}</h2>
           <button onClick={onClose} style={s.btnGhost}>✕</button>
         </div>
 
@@ -260,9 +261,9 @@ function TemplateFormModal({
           {error && <p style={s.errorMsg}>{error}</p>}
 
           <div style={s.modalFooter}>
-            <button type="button" onClick={onClose} style={s.btnGhost}>Cancel</button>
+            <button type="button" onClick={onClose} style={s.btnGhost}>{bi("cancel")}</button>
             <button type="submit" disabled={isPending} style={s.btnPrimary}>
-              {isPending ? "Saving…" : initial ? "Save Changes" : "Create Template"}
+              {isPending ? bi("saving") : initial ? bi("save") : `${bi("create")} ${bi("template")}`}
             </button>
           </div>
         </form>

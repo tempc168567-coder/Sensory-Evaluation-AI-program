@@ -2,6 +2,7 @@ import { createRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { rootRoute } from "./__root";
 import { useAuth } from "../auth/context";
+import { bi, zh } from "../lib/i18n";
 
 export const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -25,7 +26,7 @@ function LoginPage() {
       await login(email, password);
       await navigate({ to: "/studies" });
     } catch {
-      setError("Invalid email or password.");
+      setError(bi("invalid_credentials"));
     } finally {
       setLoading(false);
     }
@@ -34,10 +35,10 @@ function LoginPage() {
   return (
     <div style={styles.page}>
       <div style={styles.card}>
-        <h1 style={styles.title}>Sensory Platform</h1>
+        <h1 style={styles.title}>{bi("app_name")}</h1>
         <form onSubmit={handleSubmit} style={styles.form}>
           <label style={styles.label}>
-            Email
+            {bi("email")}
             <input
               type="email"
               value={email}
@@ -45,21 +46,23 @@ function LoginPage() {
               required
               autoFocus
               style={styles.input}
+              aria-label={zh("email")}
             />
           </label>
           <label style={styles.label}>
-            Password
+            {bi("password")}
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               style={styles.input}
+              aria-label={zh("password")}
             />
           </label>
           {error && <p style={styles.error}>{error}</p>}
           <button type="submit" disabled={loading} style={styles.button}>
-            {loading ? "Signing in…" : "Sign in"}
+            {loading ? bi("signing_in") : bi("sign_in")}
           </button>
         </form>
       </div>

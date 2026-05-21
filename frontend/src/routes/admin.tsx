@@ -11,6 +11,7 @@ import {
   type UsageStats,
   type AuditLogEntry,
 } from "../api/editor";
+import { bi, zh } from "../lib/i18n";
 
 export const adminRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -27,8 +28,8 @@ function AdminPage() {
   if (user?.role !== "admin") {
     return (
       <div style={s.page}>
-        <p style={s.error}>Access denied. Admin role required.</p>
-        <Link to="/studies" style={{ color: "#2563eb" }}>← Back to Studies</Link>
+        <p style={s.error}>{bi("unauthorized")}</p>
+        <Link to="/studies" style={{ color: "#2563eb" }}>← {bi("back")} to {bi("studies")}</Link>
       </div>
     );
   }
@@ -36,11 +37,11 @@ function AdminPage() {
   return (
     <div style={s.page}>
       <header style={s.header}>
-        <h1 style={s.h1}>Admin Console</h1>
+        <h1 style={s.h1}>{bi("nav_admin")} Console</h1>
         <div style={s.headerRight}>
           <span style={s.userLabel}>{user?.email}</span>
-          <Link to="/studies" style={s.navLink}>Studies</Link>
-          <button onClick={logout} style={s.btnGhost}>Sign out</button>
+          <Link to="/studies" style={s.navLink}>{bi("studies")}</Link>
+          <button onClick={logout} style={s.btnGhost}>{bi("sign_out")}</button>
         </div>
       </header>
 
@@ -87,15 +88,15 @@ function MembersTab() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "members"] }),
   });
 
-  if (isLoading) return <p style={s.muted}>Loading…</p>;
+  if (isLoading) return <p style={s.muted}>{bi("loading")}</p>;
 
   return (
     <section>
-      <h2 style={s.sectionTitle}>Members</h2>
+      <h2 style={s.sectionTitle}>{bi("members")}</h2>
       <table style={s.table}>
         <thead>
           <tr>
-            {["Name", "Email", "Role", "Status", "Joined", "Actions"].map((h) => (
+            {[bi("name"), bi("email"), bi("role"), bi("status"), "Joined", bi("actions")].map((h) => (
               <th key={h} style={s.th}>{h}</th>
             ))}
           </tr>
@@ -143,13 +144,13 @@ function MemberRow({
       </td>
       <td style={s.td}>
         <span style={member.is_active ? s.badgeGreen : s.badgeGray}>
-          {member.is_active ? "Active" : "Inactive"}
+          {member.is_active ? bi("active") : bi("inactive")}
         </span>
       </td>
       <td style={s.td}>{new Date(member.joined_at).toLocaleDateString()}</td>
       <td style={s.td}>
         {member.is_active && (
-          <button onClick={onDeactivate} style={s.btnDanger}>Deactivate</button>
+          <button onClick={onDeactivate} style={s.btnDanger}>{bi("inactive")}</button>
         )}
       </td>
     </tr>
@@ -192,11 +193,11 @@ function InvitationsTab() {
 
   return (
     <section>
-      <h2 style={s.sectionTitle}>Invite User</h2>
+      <h2 style={s.sectionTitle}>{bi("invite")} User</h2>
       <div style={s.formRow}>
         <input
           type="email"
-          placeholder="Email address"
+          placeholder={zh("email")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           style={s.input}
@@ -211,7 +212,7 @@ function InvitationsTab() {
           disabled={createMutation.isPending}
           style={s.btnPrimary}
         >
-          {createMutation.isPending ? "Sending…" : "Send Invite"}
+          {createMutation.isPending ? bi("submitting") : bi("send_invitation")}
         </button>
       </div>
       {err && <p style={s.error}>{err}</p>}
@@ -219,8 +220,8 @@ function InvitationsTab() {
         <p style={s.success}>Invitation sent to {email}.</p>
       )}
 
-      <h2 style={{ ...s.sectionTitle, marginTop: "2rem" }}>Pending Invitations</h2>
-      {isLoading && <p style={s.muted}>Loading…</p>}
+      <h2 style={{ ...s.sectionTitle, marginTop: "2rem" }}>Pending {bi("send_invitation")}s</h2>
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
       {!isLoading && invitations.length === 0 && (
         <p style={s.muted}>No pending invitations.</p>
       )}
@@ -228,7 +229,7 @@ function InvitationsTab() {
         <table style={s.table}>
           <thead>
             <tr>
-              {["Email", "Role", "Sent", "Expires", "Actions"].map((h) => (
+              {[bi("email"), bi("role"), bi("sent"), bi("expires"), bi("actions")].map((h) => (
                 <th key={h} style={s.th}>{h}</th>
               ))}
             </tr>
@@ -265,7 +266,7 @@ function InvitationRow({
       <td style={s.td}>{new Date(invitation.created_at).toLocaleDateString()}</td>
       <td style={s.td}>{new Date(invitation.expires_at).toLocaleDateString()}</td>
       <td style={s.td}>
-        <button onClick={onRevoke} style={s.btnDanger}>Revoke</button>
+        <button onClick={onRevoke} style={s.btnDanger}>{bi("revoke")}</button>
       </td>
     </tr>
   );
@@ -279,24 +280,24 @@ function StatsTab() {
     queryFn: adminApi.getStats,
   });
 
-  if (isLoading) return <p style={s.muted}>Loading…</p>;
+  if (isLoading) return <p style={s.muted}>{bi("loading")}</p>;
   if (!stats) return null;
 
   const statCards = [
-    { label: "Studies", value: stats.total_studies },
-    { label: "Panelists", value: stats.total_panelists },
-    { label: "Sessions (total)", value: stats.total_sessions },
-    { label: "Sessions (30 d)", value: stats.sessions_last_30d },
-    { label: "Analyses", value: stats.total_analyses },
-    { label: "Exports", value: stats.total_exports },
-    { label: "Members", value: stats.total_members },
+    { label: bi("studies"), value: stats.total_studies },
+    { label: bi("panelists"), value: stats.total_panelists },
+    { label: `${bi("sessions")} (total)`, value: stats.total_sessions },
+    { label: `${bi("sessions")} (30 d)`, value: stats.sessions_last_30d },
+    { label: bi("analyses"), value: stats.total_analyses },
+    { label: bi("exports"), value: stats.total_exports },
+    { label: bi("members"), value: stats.total_members },
   ];
 
   const maxSessions = Math.max(...stats.daily_sessions.map((d) => d.sessions), 1);
 
   return (
     <section>
-      <h2 style={s.sectionTitle}>Usage Statistics</h2>
+      <h2 style={s.sectionTitle}>{bi("statistics")}</h2>
       <div style={s.statGrid}>
         {statCards.map(({ label, value }) => (
           <div key={label} style={s.statCard}>
@@ -352,13 +353,13 @@ function SettingsTab() {
 
   return (
     <section>
-      <h2 style={s.sectionTitle}>Organization Settings</h2>
+      <h2 style={s.sectionTitle}>{bi("organization")} {bi("settings")}</h2>
       {org && (
         <div style={s.card}>
           <p style={{ margin: "0 0 0.5rem", fontSize: "0.813rem", color: "#6b7280" }}>
             Slug: <code>{org.slug}</code>
           </p>
-          <label style={s.label}>Organization Name</label>
+          <label style={s.label}>{bi("organization")} {bi("name")}</label>
           <div style={s.formRow}>
             <input
               type="text"
@@ -374,7 +375,7 @@ function SettingsTab() {
               disabled={patchMutation.isPending}
               style={s.btnPrimary}
             >
-              {patchMutation.isPending ? "Saving…" : "Save"}
+              {patchMutation.isPending ? bi("saving") : bi("save")}
             </button>
           </div>
           {msg && <p style={s.success}>{msg}</p>}
@@ -456,7 +457,7 @@ function AuditTab() {
         {isFetching && <span style={s.muted}>Refreshing…</span>}
       </div>
 
-      {isLoading && <p style={s.muted}>Loading…</p>}
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
       {!isLoading && entries.length === 0 && (
         <p style={s.muted}>No audit entries found.</p>
       )}
@@ -465,7 +466,7 @@ function AuditTab() {
         <table style={s.table}>
           <thead>
             <tr>
-              {["Time", "Actor", "Action", "Entity Type", "Entity ID", "Changes"].map((h) => (
+              {[bi("time"), "Actor", "Action", "Entity Type", "Entity ID", "Changes"].map((h) => (
                 <th key={h} style={s.th}>{h}</th>
               ))}
             </tr>
@@ -498,13 +499,13 @@ function AuditTab() {
           onClick={() => setOffset(Math.max(0, offset - limit))}
           disabled={offset === 0}
           style={s.btnGhost}
-        >← Prev</button>
+        >← {bi("previous")}</button>
         <span style={s.muted}>{offset + 1}–{offset + entries.length}</span>
         <button
           onClick={() => setOffset(offset + limit)}
           disabled={entries.length < limit}
           style={s.btnGhost}
-        >Next →</button>
+        >{bi("next")} →</button>
       </div>
     </section>
   );

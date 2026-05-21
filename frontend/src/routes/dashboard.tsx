@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { authenticatedRoute } from "./_authenticated";
 import { dashboardApi, type DashboardData, type ActiveDeploymentSummary } from "../api/editor";
 import { useAuth } from "../auth/context";
+import { bi } from "../lib/i18n";
 
 export const dashboardRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -41,36 +42,36 @@ function DashboardPage() {
     <div style={s.page}>
       {/* ── Nav ── */}
       <header style={s.nav}>
-        <div style={s.navBrand}>Sensory Platform</div>
+        <div style={s.navBrand}>{bi("app_name")}</div>
         <nav style={s.navLinks}>
-          <span style={s.navActive}>Dashboard</span>
-          <Link to="/studies" style={s.navLink}>Studies</Link>
-          <Link to="/panelists" style={s.navLink}>Panelists</Link>
-          <Link to="/report-templates" style={s.navLink}>Templates</Link>
+          <span style={s.navActive}>{bi("nav_dashboard")}</span>
+          <Link to="/studies" style={s.navLink}>{bi("nav_studies")}</Link>
+          <Link to="/panelists" style={s.navLink}>{bi("nav_panelists")}</Link>
+          <Link to="/report-templates" style={s.navLink}>{bi("nav_templates")}</Link>
         </nav>
         <div style={s.navRight}>
           {lastUpdated && <span style={s.lastUpdated}>Updated {lastUpdated}</span>}
           <span style={s.userEmail}>{user?.email}</span>
-          <button onClick={logout} style={s.btnGhost}>Sign out</button>
+          <button onClick={logout} style={s.btnGhost}>{bi("sign_out")}</button>
         </div>
       </header>
 
       <main style={s.main}>
         <div style={s.pageHeader}>
-          <h1 style={s.h1}>Dashboard</h1>
+          <h1 style={s.h1}>{bi("dashboard")}</h1>
         </div>
 
-        {isLoading && <p style={s.muted}>Loading…</p>}
-        {isError && <p style={s.error}>Failed to load dashboard data.</p>}
+        {isLoading && <p style={s.muted}>{bi("loading")}</p>}
+        {isError && <p style={s.error}>{bi("failed_load")}.</p>}
 
         {data && (
           <>
             {/* ── Stat cards ── */}
             <div style={s.statsRow}>
-              <StatCard label="Studies" value={data.stats.total_studies} color="#2563eb" />
-              <StatCard label="Active Deployments" value={data.stats.active_deployments} color="#16a34a" />
-              <StatCard label="Panelists" value={data.stats.total_panelists} color="#7c3aed" />
-              <StatCard label="Analyses Run" value={data.stats.total_analyses} color="#ea580c" />
+              <StatCard label={bi("studies")} value={data.stats.total_studies} color="#2563eb" />
+              <StatCard label={bi("active_deployments")} value={data.stats.active_deployments} color="#16a34a" />
+              <StatCard label={bi("panelists")} value={data.stats.total_panelists} color="#7c3aed" />
+              <StatCard label={bi("analyses_run")} value={data.stats.total_analyses} color="#ea580c" />
             </div>
 
             {/* ── Two-column layout ── */}
@@ -78,14 +79,14 @@ function DashboardPage() {
               {/* Active Deployments */}
               <section style={s.card}>
                 <div style={s.cardHeader}>
-                  <h2 style={s.cardTitle}>Active Deployments</h2>
+                  <h2 style={s.cardTitle}>{bi("active_deployments")}</h2>
                   <span style={{ ...s.badge, background: "#dcfce7", color: "#15803d" }}>
                     {data.active_deployments.length} open
                   </span>
                 </div>
 
                 {data.active_deployments.length === 0 ? (
-                  <p style={s.muted}>No deployments currently open.</p>
+                  <p style={s.muted}>{bi("no_deployments_open")}.</p>
                 ) : (
                   data.active_deployments.map((dep) => (
                     <DeploymentCard key={dep.id} dep={dep} />
@@ -96,12 +97,12 @@ function DashboardPage() {
               {/* Recent Studies */}
               <section style={s.card}>
                 <div style={s.cardHeader}>
-                  <h2 style={s.cardTitle}>Recent Studies</h2>
-                  <Link to="/studies" style={s.linkSm}>View all →</Link>
+                  <h2 style={s.cardTitle}>{bi("recent_studies")}</h2>
+                  <Link to="/studies" style={s.linkSm}>{bi("view_all")} →</Link>
                 </div>
 
                 {data.recent_studies.length === 0 ? (
-                  <p style={s.muted}>No studies yet.</p>
+                  <p style={s.muted}>{bi("no_studies_yet")}.</p>
                 ) : (
                   <div>
                     {data.recent_studies.map((study) => (
@@ -142,12 +143,12 @@ function DashboardPage() {
             {data.recent_analyses.length > 0 && (
               <section style={{ ...s.card, marginTop: 20 }}>
                 <div style={s.cardHeader}>
-                  <h2 style={s.cardTitle}>Recent Analyses</h2>
+                  <h2 style={s.cardTitle}>{bi("recent_analyses")}</h2>
                 </div>
                 <table style={s.table}>
                   <thead>
                     <tr>
-                      {["Study", "Method", "Completed"].map((h) => (
+                      {[bi("studies"), bi("method"), bi("completed")].map((h) => (
                         <th key={h} style={s.th}>{h}</th>
                       ))}
                     </tr>

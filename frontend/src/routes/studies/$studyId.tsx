@@ -1,6 +1,7 @@
 import { createRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useCallback } from "react";
+import { bi, zh } from "../../lib/i18n";
 import { STUDY_TEMPLATES, type StudyTemplate } from "../../data/studyTemplates";
 import { authenticatedRoute } from "../_authenticated";
 import { studiesApi, type Study } from "../../api/studies";
@@ -58,8 +59,8 @@ function StudyEditorPage() {
   });
   const version = versions.find((v) => v.version_no === 1) ?? versions[0];
 
-  if (versionsLoading) return <p style={s.muted}>Loading…</p>;
-  if (!version) return <p style={s.error}>Version not found.</p>;
+  if (versionsLoading) return <p style={s.muted}>{bi("loading")}</p>;
+  if (!version) return <p style={s.error}>{bi("version_not_found")}</p>;
 
   const isDraft = version.status === "draft";
 
@@ -67,7 +68,7 @@ function StudyEditorPage() {
     <div style={s.page}>
       {/* Header */}
       <div style={s.breadcrumb}>
-        <Link to="/studies" style={s.backLink}>← Studies</Link>
+        <Link to="/studies" style={s.backLink}>← {bi("studies")}</Link>
       </div>
       <div style={s.pageHeader}>
         <div>
@@ -104,7 +105,7 @@ function VersionPanel({ studyId, version }: { studyId: string; version: StudyVer
   });
 
   function handleLock() {
-    if (!confirm("Lock version? Questions and samples cannot be changed after locking.")) return;
+    if (!confirm(`${bi("lock_version")}? Questions and samples cannot be changed after locking.`)) return;
     lockMutation.mutate();
   }
 
@@ -113,16 +114,16 @@ function VersionPanel({ studyId, version }: { studyId: string; version: StudyVer
   return (
     <div style={s.versionPanel}>
       <span style={{ ...s.statusBadge, ...(isLocked ? s.statusLocked : s.statusDraft) }}>
-        v{version.version_no} · {isLocked ? "Locked" : "Draft"}
+        v{version.version_no} · {isLocked ? bi("locked") : bi("draft")}
       </span>
       {!isLocked && (
         <button onClick={handleLock} disabled={lockMutation.isPending} style={s.btnWarning}>
-          {lockMutation.isPending ? "Locking…" : "Lock Version"}
+          {lockMutation.isPending ? bi("locking") : bi("lock_version")}
         </button>
       )}
       {isLocked && (
         <button onClick={() => navigate({ to: "/studies" })} style={s.btnGhost}>
-          ← Back
+          ← {bi("back")}
         </button>
       )}
     </div>
@@ -166,7 +167,7 @@ function QuestionsSection({
     onSuccess: () => qc.invalidateQueries({ queryKey: qKey }),
   });
 
-  const [prompt, setPrompt] = useState("Please identify the odd sample.");
+  const [prompt, setPrompt] = useState(bi("default_odd_prompt"));
   const [newType, setNewType] = useState("triangle");
   const [showTemplates, setShowTemplates] = useState(false);
   const [applying, setApplying] = useState<string | null>(null);
@@ -203,7 +204,7 @@ function QuestionsSection({
 
   return (
     <>
-      <SectionCard title="Questions">
+      <SectionCard title={bi("questions")}>
         {questions.map((q) => (
           <QuestionRow
             key={q.id}
@@ -216,14 +217,14 @@ function QuestionsSection({
             onUpdated={() => qc.invalidateQueries({ queryKey: qKey })}
           />
         ))}
-        {questions.length === 0 && <p style={s.muted}>No questions yet.</p>}
+        {questions.length === 0 && <p style={s.muted}>{bi("no_questions_yet")}</p>}
         {isDraft && (
           <>
             <form onSubmit={handleAdd} style={s.inlineForm}>
               <input
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Question prompt"
+                placeholder={zh("question_prompt_placeholder")}
                 required
                 style={{ ...s.input, flex: 1 }}
               />
@@ -232,10 +233,10 @@ function QuestionsSection({
                 onChange={(e) => setNewType(e.target.value)}
                 style={s.input}
               >
-                <optgroup label="Descriptive">
+                <optgroup label={zh("descriptive")}>
                   <option value="line_scale">line_scale</option>
                 </optgroup>
-                <optgroup label="Consumer">
+                <optgroup label={zh("consumer")}>
                   <option value="hedonic_9pt">hedonic_9pt</option>
                   <option value="hedonic_face">hedonic_face</option>
                   <option value="cata">cata</option>
@@ -246,7 +247,7 @@ function QuestionsSection({
                   <option value="free_text">free_text</option>
                   <option value="demographic">demographic</option>
                 </optgroup>
-                <optgroup label="Discrimination">
+                <optgroup label={zh("discrimination")}>
                   <option value="triangle">triangle</option>
                   <option value="duo_trio">duo_trio</option>
                   <option value="tetrad">tetrad</option>
@@ -255,15 +256,15 @@ function QuestionsSection({
                 </optgroup>
               </select>
               <button type="submit" disabled={addMutation.isPending} style={s.btnPrimary}>
-                {addMutation.isPending ? "Adding…" : "+ Add"}
+                {addMutation.isPending ? bi("adding") : `+ ${bi("add")}`}
               </button>
             </form>
             <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px dashed #e5e7eb" }}>
               <button onClick={() => setShowTemplates(true)} style={s.btnGhost}>
-                Use Template
+                {bi("use_template")}
               </button>
               <span style={{ ...s.muted, fontSize: "0.75rem", marginLeft: 10 }}>
-                Pre-fill questions from a built-in study template
+                {bi("prefill_questions")}
               </span>
             </div>
           </>
@@ -331,7 +332,7 @@ function QuestionRow({
       onUpdated();
       setShowTranslations(false);
     } catch (err: unknown) {
-      setSaveError(err instanceof Error ? err.message : "Save failed.");
+      setSaveError(err instanceof Error ? err.message : bi("save_failed"));
     } finally {
       setSaving(false);
     }
@@ -348,7 +349,7 @@ function QuestionRow({
       onUpdated();
       setShowCondition(false);
     } catch (err: unknown) {
-      setCondError(err instanceof Error ? err.message : "Save failed.");
+      setCondError(err instanceof Error ? err.message : bi("save_failed"));
     } finally {
       setCondSaving(false);
     }
@@ -363,7 +364,7 @@ function QuestionRow({
       onUpdated();
       setShowCondition(false);
     } catch (err: unknown) {
-      setCondError(err instanceof Error ? err.message : "Clear failed.");
+      setCondError(err instanceof Error ? err.message : bi("clear_failed"));
     } finally {
       setCondSaving(false);
     }
@@ -390,7 +391,7 @@ function QuestionRow({
               <button
                 onClick={() => setShowConfig((v) => !v)}
                 style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
-                title="Edit question config"
+                title={zh("edit_question_config")}
               >
                 ⚙
               </button>
@@ -398,14 +399,14 @@ function QuestionRow({
             <button
               onClick={() => setShowCondition((v) => !v)}
               style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "0.2rem 0.5rem", color: hasCondition ? "#7c3aed" : undefined }}
-              title="Edit show condition"
+              title={zh("edit_show_condition")}
             >
               ⟳
             </button>
             <button
               onClick={() => setShowTranslations((v) => !v)}
               style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
-              title="Edit translations"
+              title={zh("edit_translations")}
             >
               🌐
             </button>
@@ -445,7 +446,7 @@ function QuestionRow({
       {showCondition && (
         <div style={{ padding: "0.75rem 1rem", background: "#faf5ff", borderBottom: "1px solid #ddd6fe" }}>
           <p style={{ margin: "0 0 0.6rem", fontSize: "0.78rem", fontWeight: 600, color: "#6d28d9" }}>
-            Show this question only when…
+            {bi("show_when")}
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" as const, alignItems: "center" }}>
             <select
@@ -490,14 +491,14 @@ function QuestionRow({
           {condError && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.4rem 0 0" }}>{condError}</p>}
           <div style={{ display: "flex", gap: 8, marginTop: "0.6rem" }}>
             <button onClick={handleSaveCondition} disabled={condSaving} style={sInline.btnPrimary}>
-              {condSaving ? "Saving…" : "Save"}
+              {condSaving ? bi("saving") : bi("save")}
             </button>
             {hasCondition && (
               <button onClick={handleClearCondition} disabled={condSaving} style={{ ...sInline.btnGhost, color: "#dc2626", borderColor: "#fca5a5" }}>
-                Clear condition
+                {bi("clear_condition")}
               </button>
             )}
-            <button onClick={() => setShowCondition(false)} style={sInline.btnGhost}>Cancel</button>
+            <button onClick={() => setShowCondition(false)} style={sInline.btnGhost}>{bi("cancel")}</button>
           </div>
         </div>
       )}
@@ -505,7 +506,7 @@ function QuestionRow({
       {showTranslations && (
         <div style={{ padding: "0.75rem 1rem", background: "#f8fafc", borderBottom: "1px solid #e5e7eb" }}>
           <p style={{ margin: "0 0 0.6rem", fontSize: "0.78rem", fontWeight: 600, color: "#374151" }}>
-            Prompt translations <span style={{ fontWeight: 400, color: "#9ca3af" }}>(leave blank to use English)</span>
+            {bi("prompt_translations")} <span style={{ fontWeight: 400, color: "#9ca3af" }}>(leave blank to use English)</span>
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {TRANSLATION_LOCALES.map(({ code, label }) => (
@@ -523,10 +524,10 @@ function QuestionRow({
           {saveError && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.4rem 0 0" }}>{saveError}</p>}
           <div style={{ display: "flex", gap: 8, marginTop: "0.6rem", justifyContent: "flex-end" }}>
             <button onClick={() => setShowTranslations(false)} style={{ ...s.btnGhost, fontSize: "0.78rem", padding: "0.25rem 0.6rem" }}>
-              Cancel
+              {bi("cancel")}
             </button>
             <button onClick={handleSaveTranslations} disabled={saving} style={{ ...s.btnPrimary, fontSize: "0.78rem", padding: "0.25rem 0.75rem" }}>
-              {saving ? "Saving…" : "Save"}
+              {saving ? bi("saving") : bi("save")}
             </button>
           </div>
         </div>
@@ -602,7 +603,7 @@ function LineScaleConfigEditor({
       await questionsApi.patch(studyId, versionNo, question.id, { config });
       onSaved();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Save failed.");
+      setError(err instanceof Error ? err.message : bi("save_failed"));
     } finally {
       setSaving(false);
     }
@@ -611,17 +612,17 @@ function LineScaleConfigEditor({
   return (
     <div style={{ padding: "0.75rem 1rem", background: "#f0f9ff", borderBottom: "1px solid #bae6fd" }}>
       <p style={{ margin: "0 0 0.75rem", fontSize: "0.78rem", fontWeight: 700, color: "#0369a1" }}>
-        Line Scale Config
+        {bi("line_scale_config")}
       </p>
 
       {/* Scale bounds */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "0.6rem", marginBottom: "0.75rem" }}>
         <label style={sInline.label}>
-          Min
+          {bi("min")}
           <input value={scaleMin} onChange={(e) => setScaleMin(e.target.value)} type="number" style={sInline.input} />
         </label>
         <label style={sInline.label}>
-          Max
+          {bi("max")}
           <input value={scaleMax} onChange={(e) => setScaleMax(e.target.value)} type="number" style={sInline.input} />
         </label>
         <label style={sInline.label}>
@@ -640,12 +641,12 @@ function LineScaleConfigEditor({
 
       <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.8rem", marginBottom: "0.75rem", cursor: "pointer" }}>
         <input type="checkbox" checked={showRefs} onChange={(e) => setShowRefs(e.target.checked)} />
-        Show reference standards to panelist
+        {bi("show_reference")}
       </label>
 
       {/* Anchors */}
       <p style={{ margin: "0 0 0.4rem", fontSize: "0.78rem", fontWeight: 600, color: "#374151" }}>
-        Anchors <span style={{ fontWeight: 400, color: "#9ca3af" }}>(position, label, optional reference)</span>
+        {bi("anchors_label")} <span style={{ fontWeight: 400, color: "#9ca3af" }}>(position, label, optional reference)</span>
       </p>
       {anchors.map((a, i) => (
         <div key={i} style={{ display: "flex", gap: 6, marginBottom: 4, alignItems: "center" }}>
@@ -672,15 +673,15 @@ function LineScaleConfigEditor({
         </div>
       ))}
       <button onClick={addAnchor} style={{ ...sInline.btnLink, marginBottom: "0.75rem" }}>
-        + Add anchor
+        + {bi("add_anchor")}
       </button>
 
       {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.3rem 0" }}>{error}</p>}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={handleSave} disabled={saving} style={{ ...sInline.btnPrimary }}>
-          {saving ? "Saving…" : "Save config"}
+          {saving ? bi("saving") : bi("save_config")}
         </button>
-        <button onClick={onCancel} style={{ ...sInline.btnGhost }}>Cancel</button>
+        <button onClick={onCancel} style={{ ...sInline.btnGhost }}>{bi("cancel")}</button>
       </div>
     </div>
   );
@@ -730,14 +731,14 @@ function DiscriminationConfigEditor({
   const t = question.type;
   const validationError = (() => {
     if (t === "duo_trio") {
-      if (!refSample) return "Reference sample is required.";
-      if (!testS0 || !testS1) return "Both test samples are required.";
-      if (testS0 === testS1) return "Test sample A and B must be different samples.";
+      if (!refSample) return bi("validation_ref_required");
+      if (!testS0 || !testS1) return bi("validation_both_test_required");
+      if (testS0 === testS1) return bi("validation_test_different");
     } else {
-      if (!sampleA || !sampleB) return "Both samples are required.";
-      if (sampleA === sampleB) return "Sample A and Sample B must be different.";
+      if (!sampleA || !sampleB) return bi("validation_both_samples_required");
+      if (sampleA === sampleB) return bi("validation_samples_different");
       if ((t === "two_afc" || t === "three_afc") && !criterion.trim())
-        return "Criterion is required (e.g. \"sweeter\").";
+        return bi("validation_criterion_required");
     }
     return null;
   })();
@@ -761,7 +762,7 @@ function DiscriminationConfigEditor({
       await questionsApi.patch(studyId, versionNo, question.id, { config });
       onSaved();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Save failed.");
+      setError(err instanceof Error ? err.message : bi("save_failed"));
     } finally {
       setSaving(false);
     }
@@ -781,25 +782,25 @@ function DiscriminationConfigEditor({
       {question.type === "duo_trio" ? (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: "0.6rem", marginBottom: "0.75rem", alignItems: "end" }}>
           <label style={sInline.label}>
-            Reference sample
+            {bi("reference_sample")}
             <select value={refSample} onChange={(e) => setRefSample(e.target.value)} style={sInline.input}>
               {emptyOpt}{sampleOptions}
             </select>
           </label>
           <label style={sInline.label}>
-            Test sample A
+            {bi("test_sample_a")}
             <select value={testS0} onChange={(e) => setTestS0(e.target.value)} style={sInline.input}>
               {emptyOpt}{sampleOptions}
             </select>
           </label>
           <label style={sInline.label}>
-            Test sample B
+            {bi("test_sample_b")}
             <select value={testS1} onChange={(e) => setTestS1(e.target.value)} style={sInline.input}>
               {emptyOpt}{sampleOptions}
             </select>
           </label>
           <label style={sInline.label}>
-            Reference mode
+            {bi("reference_mode")}
             <select value={referenceMode} onChange={(e) => setReferenceMode(e.target.value)} style={sInline.input}>
               <option value="balanced">balanced</option>
               <option value="constant">constant</option>
@@ -809,13 +810,13 @@ function DiscriminationConfigEditor({
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "0.75rem" }}>
           <label style={sInline.label}>
-            {question.type === "two_afc" ? "Target sample" : "Sample A"}
+            {question.type === "two_afc" ? bi("target_sample") : bi("sample_a")}
             <select value={sampleA} onChange={(e) => setSampleA(e.target.value)} style={sInline.input}>
               {emptyOpt}{sampleOptions}
             </select>
           </label>
           <label style={sInline.label}>
-            {question.type === "two_afc" ? "Reference sample" : "Sample B"}
+            {question.type === "two_afc" ? bi("reference_sample") : bi("sample_b")}
             <select value={sampleB} onChange={(e) => setSampleB(e.target.value)} style={sInline.input}>
               {emptyOpt}{sampleOptions}
             </select>
@@ -859,9 +860,9 @@ function DiscriminationConfigEditor({
       {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.3rem 0" }}>{error}</p>}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={handleSave} disabled={saving || !!validationError} style={{ ...sInline.btnPrimary, opacity: validationError ? 0.5 : 1 }}>
-          {saving ? "Saving…" : "Save config"}
+          {saving ? bi("saving") : bi("save_config")}
         </button>
-        <button onClick={onCancel} style={sInline.btnGhost}>Cancel</button>
+        <button onClick={onCancel} style={sInline.btnGhost}>{bi("cancel")}</button>
       </div>
     </div>
   );
@@ -898,7 +899,7 @@ function RataConfigEditor({
       });
       onSaved();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Save failed.");
+      setError(err instanceof Error ? err.message : bi("save_failed"));
     } finally {
       setSaving(false);
     }
@@ -907,11 +908,11 @@ function RataConfigEditor({
   return (
     <div style={{ padding: "0.75rem 1rem", background: "#fefce8", borderBottom: "1px solid #fde68a" }}>
       <p style={{ margin: "0 0 0.75rem", fontSize: "0.78rem", fontWeight: 700, color: "#b45309" }}>
-        RATA Config
+        {bi("rata_config")}
       </p>
       <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" as const, alignItems: "flex-end", marginBottom: "0.75rem" }}>
         <label style={sInline.label}>
-          Intensity levels (2–10)
+          {bi("intensity_levels")}
           <input
             type="number"
             min={2}
@@ -927,7 +928,7 @@ function RataConfigEditor({
             checked={randomize}
             onChange={(e) => setRandomize(e.target.checked)}
           />
-          Randomize option order
+          {bi("randomize_options")}
         </label>
       </div>
       {error && <p style={{ color: "#dc2626", fontSize: "0.78rem", margin: "0.3rem 0" }}>{error}</p>}
@@ -937,9 +938,9 @@ function RataConfigEditor({
           disabled={saving || intensityLevels < 2 || intensityLevels > 10}
           style={{ ...sInline.btnPrimary, opacity: intensityLevels < 2 || intensityLevels > 10 ? 0.5 : 1 }}
         >
-          {saving ? "Saving…" : "Save config"}
+          {saving ? bi("saving") : bi("save_config")}
         </button>
-        <button onClick={onCancel} style={sInline.btnGhost}>Cancel</button>
+        <button onClick={onCancel} style={sInline.btnGhost}>{bi("cancel")}</button>
       </div>
     </div>
   );
@@ -985,7 +986,7 @@ function TemplateModal({
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: "1.1rem", color: "#111" }}>Study Templates</h2>
+            <h2 style={{ margin: 0, fontSize: "1.1rem", color: "#111" }}>{bi("study_templates")}</h2>
             <p style={{ ...s.muted, margin: "4px 0 0", fontSize: "0.8rem" }}>
               Pick a template to pre-fill your questionnaire. You can edit or add questions after applying.
             </p>
@@ -1042,14 +1043,14 @@ function TemplateCard({
             onClick={() => setExpanded((x) => !x)}
             style={{ ...s.btnGhost, fontSize: "0.78rem", padding: "0.3rem 0.6rem" }}
           >
-            {expanded ? "Hide" : `${template.questions.length} Q`}
+            {expanded ? bi("collapse") : `${template.questions.length} Q`}
           </button>
           <button
             onClick={onApply}
             disabled={disabled}
             style={{ ...s.btnPrimary, fontSize: "0.78rem", padding: "0.3rem 0.75rem" }}
           >
-            {applying ? "Applying…" : "Apply"}
+            {applying ? bi("applying") : bi("apply")}
           </button>
         </div>
       </div>
@@ -1062,7 +1063,7 @@ function TemplateCard({
               <span style={{ flex: 1, color: "#374151" }}>{q.prompt}</span>
               <span style={{ ...s.typeTag, fontSize: "0.7rem", padding: "1px 6px" }}>{q.type}</span>
               <span style={{ color: q.per_sample ? "#2563eb" : "#9ca3af", fontSize: "0.72rem", minWidth: 72 }}>
-                {q.per_sample ? "per sample" : "session"}
+                {q.per_sample ? bi("per_sample") : bi("sessions")}
               </span>
             </div>
           ))}
@@ -1150,7 +1151,7 @@ function SamplesSection({
   }
 
   return (
-    <SectionCard title="Samples">
+    <SectionCard title={bi("samples")}>
       <p style={s.hint}>
         <strong>sample_id</strong> must be a valid UUID from the{" "}
         <a href="/docs" target="_blank" rel="noreferrer" style={s.link}>samples table (/docs)</a>.
@@ -1163,7 +1164,7 @@ function SamplesSection({
           onDelete={() => removeMutation.mutate(s_.id)}
         />
       ))}
-      {samples.length === 0 && <p style={s.muted}>No samples yet.</p>}
+      {samples.length === 0 && <p style={s.muted}>{bi("no_samples_yet")}</p>}
       {isDraft && (
         <form onSubmit={handleAdd} style={s.addForm}>
           <label style={s.label}>
@@ -1181,12 +1182,12 @@ function SamplesSection({
                 style={s.btnGhost}
                 onClick={() => setForm((f) => ({ ...f, sampleId: crypto.randomUUID() }))}
               >
-                Generate
+                {bi("generate_uuid")}
               </button>
             </div>
           </label>
           <label style={s.label}>
-            Internal Code <span style={s.optional}>(e.g. PROD_A)</span>
+            {bi("internal_code")} <span style={s.optional}>(e.g. PROD_A)</span>
             <input
               value={form.code}
               onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
@@ -1196,7 +1197,7 @@ function SamplesSection({
             />
           </label>
           <label style={s.label}>
-            Blind Code <span style={s.optional}>(optional, e.g. 101)</span>
+            {bi("blind_code")} <span style={s.optional}>(optional, e.g. 101)</span>
             <input
               value={form.blindCode}
               onChange={(e) => setForm((f) => ({ ...f, blindCode: e.target.value }))}
@@ -1205,7 +1206,7 @@ function SamplesSection({
           </label>
           {formError && <p style={s.error}>{formError}</p>}
           <button type="submit" disabled={addMutation.isPending} style={s.btnPrimary}>
-            {addMutation.isPending ? "Adding…" : "+ Add Sample"}
+            {addMutation.isPending ? bi("adding") : `+ ${bi("add_sample")}`}
           </button>
         </form>
       )}
@@ -1213,7 +1214,7 @@ function SamplesSection({
       {isDraft && otherVersions.length > 0 && (
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px dashed #e5e7eb" }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: "#6b7280", textTransform: "uppercase" as const, letterSpacing: ".04em" }}>
-            Copy from another version
+            {bi("copy_from_version")}
           </span>
           <div style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
             <select
@@ -1231,7 +1232,7 @@ function SamplesSection({
               onClick={() => copyFromMutation.mutate(copyFromId)}
               style={s.btnPrimary}
             >
-              {copyFromMutation.isPending ? "Copying…" : "Copy Samples"}
+              {copyFromMutation.isPending ? bi("copying") : bi("copy_samples")}
             </button>
           </div>
           {copyMsg && (
@@ -1313,7 +1314,7 @@ function DesignMatrixSection({
   }
 
   return (
-    <SectionCard title="Design Matrix">
+    <SectionCard title={bi("design_matrix")}>
       {matrix ? (
         <div>
           <p style={s.muted}>
@@ -1332,28 +1333,28 @@ function DesignMatrixSection({
           </details>
         </div>
       ) : (
-        <p style={s.muted}>No design matrix yet.</p>
+        <p style={s.muted}>{bi("no_design_matrix")}</p>
       )}
       {isDraft && (
         <form onSubmit={handleGenerate} style={s.inlineForm}>
           <label style={{ ...s.label, flexDirection: "row", alignItems: "center", gap: 8 }}>
-            Design type
+            {bi("design_type")}
             <select
               value={designType}
               onChange={(e) => setDesignType(e.target.value)}
               style={{ ...s.input, width: 200 }}
             >
-              <optgroup label="Discrimination">
+              <optgroup label={zh("discrimination")}>
                 <option value="triangle">Triangle</option>
                 <option value="duo_trio">Duo-Trio</option>
                 <option value="tetrad">Tetrad</option>
                 <option value="two_afc">2-AFC</option>
                 <option value="three_afc">3-AFC</option>
-                <option value="paired_comparison">Paired Comparison</option>
+                <option value="paired_comparison">{bi("design_paired_comparison")}</option>
               </optgroup>
-              <optgroup label="QDA / Consumer">
+              <optgroup label={`${zh("descriptive")} / ${zh("consumer")}`}>
                 <option value="williams">Williams Latin Square</option>
-                <option value="complete_block">Complete Block</option>
+                <option value="complete_block">{bi("design_complete_block")}</option>
                 <option value="balanced_incomplete_block">Balanced Incomplete Block</option>
                 <option value="random">Random</option>
               </optgroup>
@@ -1361,7 +1362,7 @@ function DesignMatrixSection({
           </label>
           {isBib && (
             <label style={{ ...s.label, flexDirection: "row", alignItems: "center", gap: 8 }}>
-              Samples / session
+              {bi("samples_per_session")}
               <input
                 type="number"
                 min={2}
@@ -1372,7 +1373,7 @@ function DesignMatrixSection({
             </label>
           )}
           <label style={{ ...s.label, flexDirection: "row", alignItems: "center", gap: 8 }}>
-            Panelists
+            {bi("n_panelists_label")}
             <input
               type="number"
               min={1}
@@ -1383,7 +1384,7 @@ function DesignMatrixSection({
           </label>
           {genError && <p style={s.error}>{genError}</p>}
           <button type="submit" disabled={generateMutation.isPending} style={s.btnPrimary}>
-            {generateMutation.isPending ? "Generating…" : matrix ? "Regenerate" : "Generate Matrix"}
+            {generateMutation.isPending ? bi("generating") : matrix ? bi("regenerate") : bi("generate_matrix")}
           </button>
         </form>
       )}
@@ -1449,8 +1450,8 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
 
   if (version.status !== "locked") {
     return (
-      <SectionCard title="Deployment">
-        <p style={s.muted}>Lock the version before creating a deployment.</p>
+      <SectionCard title={bi("deployments")}>
+        <p style={s.muted}>{bi("lock_first_deploy")}</p>
       </SectionCard>
     );
   }
@@ -1467,15 +1468,15 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
 
   async function copyLink(token: string) {
     await navigator.clipboard.writeText(runnerUrl(token));
-    alert("Panelist link copied to clipboard.");
+    alert(bi("panelist_link_copied"));
   }
 
   return (
-    <SectionCard title="Deployment">
+    <SectionCard title={bi("deployments")}>
       {!deployment && (
         <form onSubmit={handleCreate} style={s.addForm}>
           <label style={s.label}>
-            Name
+            {bi("name")}
             <input
               value={depForm.name}
               onChange={(e) => setDepForm((f) => ({ ...f, name: e.target.value }))}
@@ -1484,13 +1485,13 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
             />
           </label>
           <label style={s.label}>
-            Mode
+            {bi("method")}
             <select
               value={depForm.mode}
               onChange={(e) => setDepForm((f) => ({ ...f, mode: e.target.value }))}
               style={s.input}
             >
-              <option value="in_booth">In booth</option>
+              <option value="in_booth">{bi("in_booth")}</option>
               <option value="online">Online</option>
               <option value="hybrid">Hybrid</option>
             </select>
@@ -1518,7 +1519,7 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
             </label>
           </div>
           <label style={s.label}>
-            Target N <span style={s.optional}>(optional)</span>
+            Target N <span style={s.optional}>({bi("optional")})</span>
             <input
               type="number"
               min={1}
@@ -1529,7 +1530,7 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
           </label>
           {createError && <p style={s.error}>{createError}</p>}
           <button type="submit" disabled={createMutation.isPending} style={s.btnPrimary}>
-            {createMutation.isPending ? "Creating…" : "Create Deployment"}
+            {createMutation.isPending ? bi("creating") : bi("create_deployment")}
           </button>
         </form>
       )}
@@ -1548,11 +1549,11 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
           </div>
           {deployment.access_token && (
             <div style={s.tokenBox}>
-              <span style={s.tokenLabel}>Panelist Link</span>
+              <span style={s.tokenLabel}>{bi("panelist_link")}</span>
               <div style={s.tokenRow}>
                 <code style={s.tokenCode}>{runnerUrl(deployment.access_token)}</code>
                 <button onClick={() => copyLink(deployment.access_token!)} style={s.btnGhost}>
-                  Copy
+                  {bi("copy_btn")}
                 </button>
               </div>
             </div>
@@ -1589,16 +1590,16 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             {deployment.status === "scheduled" && (
               <button onClick={() => openMutation.mutate()} disabled={openMutation.isPending} style={s.btnPrimary}>
-                {openMutation.isPending ? "Opening…" : "Open Deployment"}
+                {openMutation.isPending ? bi("opening") : bi("open_deployment")}
               </button>
             )}
             {deployment.status === "open" && (
               <button onClick={() => closeMutation.mutate()} disabled={closeMutation.isPending} style={s.btnWarning}>
-                {closeMutation.isPending ? "Closing…" : "Close Deployment"}
+                {closeMutation.isPending ? bi("closing") : bi("close_deployment_btn")}
               </button>
             )}
             {deployment.status === "closed" && (
-              <span style={s.muted}>Deployment closed.</span>
+              <span style={s.muted}>{bi("deployment_closed")}</span>
             )}
           </div>
         </div>
@@ -1680,22 +1681,22 @@ function InvitePanel({ deployment }: { deployment: DeploymentPublic }) {
       setSelected(new Set());
       await qc.invalidateQueries({ queryKey: invKey });
     } catch (err: unknown) {
-      setSendError(err instanceof Error ? err.message : "Failed to send invitations.");
+      setSendError(err instanceof Error ? err.message : bi("send_invitations_failed"));
     } finally {
       setSending(false);
     }
   }
 
   return (
-    <SectionCard title="Email Invitations">
+    <SectionCard title={bi("email_invitations")}>
       {/* Existing invitations table */}
-      {invLoading && <p style={s.muted}>Loading…</p>}
+      {invLoading && <p style={s.muted}>{bi("loading")}</p>}
       {invitations.length > 0 && (
-        <table style={s.table}>
+        <table style={cs.table}>
           <thead>
             <tr>
-              {["Panelist", "Email", "Status", "Sent at"].map((h) => (
-                <th key={h} style={s.th}>{h}</th>
+              {[bi("panelist_id"), bi("email"), bi("status"), bi("sent_at")].map((h) => (
+                <th key={h} style={cs.th}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -1704,10 +1705,10 @@ function InvitePanel({ deployment }: { deployment: DeploymentPublic }) {
               const colors = STATUS_COLORS[inv.status] ?? STATUS_COLORS.queued;
               return (
                 <tr key={inv.id}>
-                  <td style={s.td}>{inv.panelist_name ?? "—"}</td>
-                  <td style={{ ...s.td, fontFamily: "monospace", fontSize: "0.8rem" }}>{inv.email}</td>
-                  <td style={s.td}>
-                    <span style={{ ...s.badge, background: colors.bg, color: colors.color }}>
+                  <td style={cs.td}>{inv.panelist_name ?? "—"}</td>
+                  <td style={{ ...cs.td, fontFamily: "monospace", fontSize: "0.8rem" }}>{inv.email}</td>
+                  <td style={cs.td}>
+                    <span style={{ ...cs.badge, background: colors.bg, color: colors.color }}>
                       {inv.status}
                     </span>
                     {inv.error_detail && (
@@ -1716,7 +1717,7 @@ function InvitePanel({ deployment }: { deployment: DeploymentPublic }) {
                       </span>
                     )}
                   </td>
-                  <td style={{ ...s.td, color: "#6b7280", fontSize: "0.8rem" }}>
+                  <td style={{ ...cs.td, color: "#6b7280", fontSize: "0.8rem" }}>
                     {inv.sent_at
                       ? new Date(inv.sent_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
                       : "—"}
@@ -1731,18 +1732,18 @@ function InvitePanel({ deployment }: { deployment: DeploymentPublic }) {
       {/* Panelist selector */}
       <div style={{ marginTop: invitations.length > 0 ? 20 : 0 }}>
         <p style={{ ...s.label, marginBottom: 8, display: "block" }}>
-          Send invitations to panelists <span style={s.muted}>({eligible.length} with email)</span>
+          {bi("send_invitations")} — {bi("panelists")} <span style={s.muted}>({eligible.length} with email)</span>
         </p>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name or email…"
+          placeholder={zh("search_placeholder")}
           style={{ ...s.input, marginBottom: 8, width: "100%", boxSizing: "border-box" as const }}
         />
         <div style={{ maxHeight: 200, overflowY: "auto", border: "1px solid #e5e7eb", borderRadius: 6, marginBottom: 10 }}>
           {filtered.length === 0 && (
             <p style={{ ...s.muted, padding: "0.75rem 1rem", margin: 0 }}>
-              {eligible.length === 0 ? "No panelists with email addresses." : "No matches."}
+              {eligible.length === 0 ? `${bi("no_data")} (email)` : bi("no_matches")}
             </p>
           )}
           {filtered.map((p) => {
@@ -1772,7 +1773,7 @@ function InvitePanel({ deployment }: { deployment: DeploymentPublic }) {
                   </span>
                   <span style={{ marginLeft: 8, fontSize: "0.78rem", color: "#6b7280" }}>{p.email}</span>
                 </span>
-                {isSent && <span style={{ ...s.badge, background: "#dcfce7", color: "#15803d", fontSize: "0.68rem" }}>sent</span>}
+                {isSent && <span style={{ ...cs.badge, background: "#dcfce7", color: "#15803d", fontSize: "0.68rem" }}>{bi("sent")}</span>}
               </label>
             );
           })}
@@ -1785,11 +1786,11 @@ function InvitePanel({ deployment }: { deployment: DeploymentPublic }) {
             disabled={sending || selected.size === 0}
             style={{ ...s.btnPrimary, opacity: selected.size === 0 ? 0.5 : 1 }}
           >
-            {sending ? "Sending…" : `Send Invitations${selected.size > 0 ? ` (${selected.size})` : ""}`}
+            {sending ? bi("sending") : `${bi("send_invitations")}${selected.size > 0 ? ` (${selected.size})` : ""}`}
           </button>
           {selected.size > 0 && (
             <button onClick={() => setSelected(new Set())} style={s.btnGhost}>
-              Clear
+              {bi("deselect_all")}
             </button>
           )}
         </div>
@@ -1801,8 +1802,6 @@ function InvitePanel({ deployment }: { deployment: DeploymentPublic }) {
 // ── Schedule section ──────────────────────────────────────────────────────────
 
 function ScheduleSection({ studyId, version }: { studyId: string; version: StudyVersionSummary }) {
-  const qc = useQueryClient();
-
   const { data: deployments = [] } = useQuery<DeploymentPublic[]>({
     queryKey: ["deployments", studyId, version.version_no],
     queryFn: () => deploymentsApi.list(studyId, version.version_no),
@@ -1883,7 +1882,7 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
       qc.setQueryData(sKey, res.slots);
       setAutoMsg(
         res.assigned === 0
-          ? "No open slots to assign."
+          ? bi("no_open_slots")
           : `Assigned ${res.assigned} slot${res.assigned !== 1 ? "s" : ""}${res.skipped > 0 ? ` (${res.skipped} skipped — time conflicts)` : ""}.`,
       );
     },
@@ -1955,7 +1954,7 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
   const slotForm = (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: slots.length > 0 ? 0 : 12 }}>
       <label style={s.label}>
-        Booths <span style={s.optional}>(comma-separated)</span>
+        {bi("booths")} <span style={s.optional}>(comma-separated)</span>
         <input
           value={booths}
           onChange={(e) => setBooths(e.target.value)}
@@ -1964,7 +1963,7 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
         />
       </label>
       <div>
-        <span style={s.label}>Session Times</span>
+        <span style={s.label}>{bi("session_times_label")}</span>
         {times.map((t, i) => (
           <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6 }}>
             <input
@@ -1980,25 +1979,25 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
             )}
           </div>
         ))}
-        <button onClick={addTime} style={s.btnGhost}>+ Add Time Slot</button>
+        <button onClick={addTime} style={s.btnGhost}>+ {bi("add_time_slot")}</button>
       </div>
       {createErr && <p style={s.error}>{createErr}</p>}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={() => bulkMutation.mutate()} disabled={bulkMutation.isPending} style={s.btnPrimary}>
-          {bulkMutation.isPending ? "Creating…" : slots.length === 0 ? "Generate Schedule Grid" : "Add Slots"}
+          {bulkMutation.isPending ? bi("creating") : slots.length === 0 ? bi("generate_schedule_grid") : bi("add_slots")}
         </button>
         {slots.length > 0 && (
-          <button onClick={() => setShowAddForm(false)} style={s.btnGhost}>Cancel</button>
+          <button onClick={() => setShowAddForm(false)} style={s.btnGhost}>{bi("cancel")}</button>
         )}
       </div>
     </div>
   );
 
   return (
-    <SectionCard title="In-Booth Schedule">
+    <SectionCard title={bi("in_booth_schedule")}>
       {slots.length === 0 && (
         <div>
-          <p style={s.muted}>No slots yet. Define booths and session times to generate the schedule grid.</p>
+          <p style={s.muted}>{bi("no_slots_yet")}</p>
           {slotForm}
         </div>
       )}
@@ -2012,15 +2011,15 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
             <span style={{ color: "#64748b" }}>{nCompleted} completed</span>
             <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
               <button onClick={exportCsv} style={{ ...s.btnGhost, fontSize: "0.78rem" }}>
-                Export CSV
+                {bi("export_csv")}
               </button>
               {nAssigned > 0 && (
                 <button
-                  onClick={() => { if (confirm("Reset all assignments to open?")) clearMutation.mutate(); }}
+                  onClick={() => { if (confirm(`${bi("clear_assignments")}?`)) clearMutation.mutate(); }}
                   disabled={clearMutation.isPending}
                   style={{ ...s.btnDanger, fontSize: "0.78rem" }}
                 >
-                  Clear Assignments
+                  {bi("clear_assignments")}
                 </button>
               )}
             </span>
@@ -2033,7 +2032,7 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
               disabled={autoAssignMutation.isPending || nOpen === 0}
               style={s.btnPrimary}
             >
-              {autoAssignMutation.isPending ? "Assigning…" : "Auto-assign Panelists"}
+              {autoAssignMutation.isPending ? bi("assigning") : bi("auto_assign_panelists")}
             </button>
             {autoMsg && (
               <span style={{ fontSize: "0.82rem", color: autoMsg.includes("skipped") || autoMsg.includes("No open") ? "#b45309" : "#16a34a" }}>
@@ -2056,7 +2055,7 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
                           onClick={() => copyBoothUrl(b)}
                           style={{ ...s.btnGhost, fontSize: "0.7rem", padding: "2px 6px", marginTop: 4 }}
                         >
-                          Copy Link
+                          {bi("copy_link_booth")}
                         </button>
                       )}
                     </th>
@@ -2137,10 +2136,10 @@ function ScheduleGrid({ deployment }: { deployment: DeploymentPublic }) {
           ) : (
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={() => setShowAddForm(true)} style={{ ...s.btnGhost, alignSelf: "flex-start" }}>
-                + Add More Slots
+                + {bi("add_more_slots")}
               </button>
               <button onClick={() => setShowGenerateModal(true)} style={{ ...s.btnGhost, alignSelf: "flex-start" }}>
-                ⚡ Generate by Date Range
+                ⚡ {bi("generate_by_date_range")}
               </button>
             </div>
           )}
@@ -2211,23 +2210,23 @@ function SlotGenerateModal({
     <div style={mg.overlay} onClick={onClose}>
       <div style={mg.modal} onClick={(e) => e.stopPropagation()}>
         <div style={mg.header}>
-          <h3 style={mg.title}>Generate Slots by Date Range</h3>
+          <h3 style={mg.title}>{bi("generate_slots_title")}</h3>
           <button onClick={onClose} style={mg.closeBtn}>✕</button>
         </div>
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column" as const, gap: 14 }}>
           <div style={mg.row2}>
             <label style={mg.label}>
-              Start Date
+              {bi("start_date")}
               <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} style={mg.input} required />
             </label>
             <label style={mg.label}>
-              End Date
+              {bi("end_date")}
               <input type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} style={mg.input} required />
             </label>
           </div>
 
           <div>
-            <span style={mg.label}>Days of week</span>
+            <span style={mg.label}>{bi("days_of_week")}</span>
             <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
               {DOW_LABELS.map((label, i) => (
                 <button
@@ -2240,7 +2239,7 @@ function SlotGenerateModal({
           </div>
 
           <div>
-            <span style={mg.label}>Session times (HH:MM)</span>
+            <span style={mg.label}>{bi("session_times")} (HH:MM)</span>
             <div style={{ display: "flex", flexWrap: "wrap" as const, gap: 6, margin: "6px 0" }}>
               {genTimes.map((t) => (
                 <span key={t} style={mg.timeChip}>
@@ -2259,21 +2258,21 @@ function SlotGenerateModal({
           </div>
 
           <label style={mg.label}>
-            Booths <span style={{ fontWeight: 400, color: "#9ca3af" }}>(comma-separated)</span>
+            {bi("booths")} <span style={{ fontWeight: 400, color: "#9ca3af" }}>(comma-separated)</span>
             <input value={genBooths} onChange={(e) => setGenBooths(e.target.value)} style={mg.input} placeholder="A1, A2, B1" />
           </label>
 
           <label style={mg.label}>
-            Timezone
+            {bi("timezone")}
             <input value={tz} onChange={(e) => setTz(e.target.value)} style={mg.input} placeholder="Asia/Taipei" />
           </label>
 
           {error && <p style={{ color: "#dc2626", fontSize: 13, margin: 0 }}>{error}</p>}
 
           <div style={mg.footer}>
-            <button type="button" onClick={onClose} style={mg.btnGhost}>Cancel</button>
+            <button type="button" onClick={onClose} style={mg.btnGhost}>{bi("cancel")}</button>
             <button type="submit" disabled={isPending || genTimes.length === 0 || dows.length === 0} style={mg.btnPrimary}>
-              {isPending ? "Generating…" : "Generate Slots"}
+              {isPending ? bi("generating") : bi("generate_slots")}
             </button>
           </div>
         </form>
@@ -2446,14 +2445,14 @@ function AnalyticsSection({
 
   if (version.status !== "locked") {
     return (
-      <SectionCard title="Analytics">
-        <p style={s.muted}>Lock the version to run analyses.</p>
+      <SectionCard title={bi("analyses")}>
+        <p style={s.muted}>{bi("lock_first_analytics")}</p>
       </SectionCard>
     );
   }
 
   return (
-    <SectionCard title="Analytics">
+    <SectionCard title={bi("analyses")}>
       {/* Past analyses */}
       {analyses.length > 0 && (
         <div style={{ marginBottom: "1.25rem" }}>
@@ -2463,7 +2462,7 @@ function AnalyticsSection({
         </div>
       )}
       {analyses.length === 0 && (
-        <p style={s.muted}>No analyses yet.</p>
+        <p style={s.muted}>{bi("no_analysis_yet")}</p>
       )}
 
       {analyses.some((a) => a.status === "completed") && (
@@ -2474,10 +2473,10 @@ function AnalyticsSection({
 
       {/* Submit form */}
       <div style={{ borderTop: analyses.length > 0 ? "1px solid #e5e7eb" : "none", paddingTop: analyses.length > 0 ? "1rem" : 0 }}>
-        <p style={{ ...s.muted, fontWeight: 600, marginBottom: "0.75rem" }}>Run New Analysis</p>
+        <p style={{ ...s.muted, fontWeight: 600, marginBottom: "0.75rem" }}>{bi("run_new_analysis")}</p>
         <div style={{ display: "flex", flexDirection: "column" as const, gap: "0.75rem", maxWidth: 480 }}>
           <label style={s.label}>
-            Method
+            {bi("method")}
             <select
               value={form.method}
               onChange={(e) => setForm((f) => ({ ...f, method: e.target.value }))}
@@ -2490,7 +2489,7 @@ function AnalyticsSection({
           </label>
           {DISC_METHODS.includes(form.method) && (
             <label style={s.label}>
-              Test type
+              {bi("test_type")}
               <select
                 value={form.testType}
                 onChange={(e) => {
@@ -2512,13 +2511,13 @@ function AnalyticsSection({
             </label>
           )}
           <label style={s.label}>
-            Deployment <span style={s.optional}>(filter to one deployment)</span>
+            {bi("deployment_filter")} <span style={s.optional}>(filter to one deployment)</span>
             <select
               value={form.deploymentId}
               onChange={(e) => setForm((f) => ({ ...f, deploymentId: e.target.value }))}
               style={s.input}
             >
-              <option value="">All deployments</option>
+              <option value="">{bi("all_deployments")}</option>
               {deployments.map((d) => (
                 <option key={d.id} value={d.id}>{d.name} ({d.status})</option>
               ))}
@@ -2527,7 +2526,7 @@ function AnalyticsSection({
           <div style={{ display: "flex", gap: 12 }}>
             {DISC_METHODS.includes(form.method) && (
               <label style={{ ...s.label, flex: 1 }}>
-                Chance level <span style={s.optional}>(auto-filled from test type)</span>
+                {bi("chance_level")} <span style={s.optional}>(auto-filled from test type)</span>
                 <input
                   type="number"
                   step="0.001"
@@ -2540,7 +2539,7 @@ function AnalyticsSection({
               </label>
             )}
             <label style={{ ...s.label, flex: 1 }}>
-              Alpha (α)
+              {bi("alpha_label")}
               <input
                 type="number"
                 step="0.01"
@@ -2557,7 +2556,7 @@ function AnalyticsSection({
           {isJar ? (
             <>
               <label style={s.label}>
-                JAR question code
+                {bi("jar_question_code")}
                 <input
                   value={form.jarQuestionCode}
                   onChange={(e) => setForm((f) => ({ ...f, jarQuestionCode: e.target.value }))}
@@ -2566,7 +2565,7 @@ function AnalyticsSection({
                 />
               </label>
               <label style={s.label}>
-                Hedonic question code
+                {bi("hedonic_question_code")}
                 <input
                   value={form.hedonicQuestionCode}
                   onChange={(e) => setForm((f) => ({ ...f, hedonicQuestionCode: e.target.value }))}
@@ -2578,7 +2577,7 @@ function AnalyticsSection({
           ) : isMfa ? (
             <>
               <label style={s.label}>
-                Blocks <span style={s.optional}>(one block per line: Block Name: q1, q2, q3)</span>
+                {bi("mfa_blocks")} <span style={s.optional}>(one block per line: Block Name: q1, q2, q3)</span>
                 <textarea
                   value={form.mfaBlocks}
                   onChange={(e) => setForm((f) => ({ ...f, mfaBlocks: e.target.value }))}
@@ -2591,7 +2590,7 @@ function AnalyticsSection({
           ) : isPrefmap ? (
             <>
               <label style={s.label}>
-                QDA attribute question codes <span style={s.optional}>(comma-separated; blank = all numeric)</span>
+                {bi("qda_question_codes")} <span style={s.optional}>(comma-separated; blank = all numeric)</span>
                 <input
                   value={form.qdaQuestionCodes}
                   onChange={(e) => setForm((f) => ({ ...f, qdaQuestionCodes: e.target.value }))}
@@ -2600,7 +2599,7 @@ function AnalyticsSection({
                 />
               </label>
               <label style={s.label}>
-                Consumer hedonic question code <span style={s.optional}>(blank = all numeric)</span>
+                {bi("consumer_hedonic_question")} <span style={s.optional}>(blank = all numeric)</span>
                 <input
                   value={form.hedonicQuestionCode}
                   onChange={(e) => setForm((f) => ({ ...f, hedonicQuestionCode: e.target.value }))}
@@ -2609,20 +2608,20 @@ function AnalyticsSection({
                 />
               </label>
               <label style={s.label}>
-                Model
+                {bi("prefmap_model")}
                 <select
                   value={form.prefmapModel}
                   onChange={(e) => setForm((f) => ({ ...f, prefmapModel: e.target.value }))}
                   style={s.input}
                 >
-                  <option value="vector">Vector (linear)</option>
-                  <option value="ideal">Ideal-point (quadratic)</option>
+                  <option value="vector">{bi("prefmap_vector")}</option>
+                  <option value="ideal">{bi("prefmap_ideal")}</option>
                 </select>
               </label>
             </>
           ) : isBiplot ? (
             <label style={s.label}>
-              Attribute question codes <span style={s.optional}>(comma-separated, blank = all numeric)</span>
+              {bi("attribute_codes")} <span style={s.optional}>(comma-separated, blank = all numeric)</span>
               <input
                 value={form.attributeCodes}
                 onChange={(e) => setForm((f) => ({ ...f, attributeCodes: e.target.value }))}
@@ -2632,7 +2631,7 @@ function AnalyticsSection({
             </label>
           ) : (
             <label style={s.label}>
-              Question code <span style={s.optional}>(optional)</span>
+              {bi("question_code_optional")} <span style={s.optional}>({bi("optional")})</span>
               <input
                 value={form.questionCode}
                 onChange={(e) => setForm((f) => ({ ...f, questionCode: e.target.value }))}
@@ -2645,7 +2644,7 @@ function AnalyticsSection({
           {/* n_components for CA, PCA, MFA, preference mapping */}
           {(isCA || form.method === "pca" || isMfa || isPrefmap) && (
             <label style={s.label}>
-              Components
+              {bi("components")}
               <input
                 type="number"
                 min="2"
@@ -2662,7 +2661,7 @@ function AnalyticsSection({
             disabled={submitMutation.isPending}
             style={s.btnPrimary}
           >
-            {submitMutation.isPending ? "Submitting…" : "Run Analysis"}
+            {submitMutation.isPending ? bi("submitting") : bi("run_analysis")}
           </button>
         </div>
       </div>
@@ -2746,7 +2745,7 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
       });
       setExportId(job.id);
     } catch (e: unknown) {
-      setSubmitError(e instanceof Error ? e.message : "Failed to start export");
+      setSubmitError(e instanceof Error ? e.message : bi("export_failed"));
     } finally {
       setSubmitting(false);
     }
@@ -2760,23 +2759,23 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       {!exportId && (
         <button onClick={handleExport} disabled={submitting} style={{ ...s.btnGhost, fontSize: "0.78rem", padding: "0.25rem 0.6rem" }}>
-          {submitting ? "Queuing…" : "Export PDF"}
+          {submitting ? bi("queuing") : bi("export_pdf")}
         </button>
       )}
-      {isRunning && <span style={{ ...s.muted, fontSize: "0.75rem" }}>Generating PDF…</span>}
+      {isRunning && <span style={{ ...s.muted, fontSize: "0.75rem" }}>{bi("generating_pdf")}</span>}
       {isDone && exportJob?.download_url && (
         <a
           href={exportJob.download_url}
           download={`report_${analysisId.slice(0, 8)}.pdf`}
           style={{ ...s.btnGhost, textDecoration: "none", fontSize: "0.78rem", padding: "0.25rem 0.6rem", color: "#2563eb" }}
         >
-          Download PDF ↓
+          {bi("download_pdf")} ↓
         </a>
       )}
       {isFailed && (
         <>
-          <span style={{ ...s.error, fontSize: "0.75rem" }}>{exportJob?.error_detail ?? "Export failed"}</span>
-          <button onClick={() => setExportId(null)} style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}>Retry</button>
+          <span style={{ ...s.error, fontSize: "0.75rem" }}>{exportJob?.error_detail ?? bi("error_occurred")}</span>
+          <button onClick={() => setExportId(null)} style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}>{bi("retry")}</button>
         </>
       )}
       {submitError && <span style={{ ...s.error, fontSize: "0.75rem" }}>{submitError}</span>}
@@ -2811,7 +2810,7 @@ function StudyReportButton({ versionId }: { versionId: string }) {
       });
       setExportId(job.id);
     } catch (e: unknown) {
-      setSubmitError(e instanceof Error ? e.message : "Failed to start export");
+      setSubmitError(e instanceof Error ? e.message : bi("export_failed"));
     } finally {
       setSubmitting(false);
     }
@@ -2831,24 +2830,24 @@ function StudyReportButton({ versionId }: { versionId: string }) {
             <option value="docx">Word (.docx)</option>
           </select>
           <button onClick={handleExport} disabled={submitting} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>
-            {submitting ? "Queuing…" : `Download Study Report (${fmt.toUpperCase()})`}
+            {submitting ? bi("queuing") : `${bi("download_study_report")} (${fmt.toUpperCase()})`}
           </button>
         </>
       )}
-      {isRunning && <span style={{ ...s.muted, fontSize: "0.8rem" }}>Generating study report…</span>}
+      {isRunning && <span style={{ ...s.muted, fontSize: "0.8rem" }}>{bi("generating_report")}</span>}
       {isDone && exportJob?.download_url && (
         <a
           href={exportJob.download_url}
           download={`study_report_${versionId.slice(0, 8)}.${fmt}`}
           style={{ ...s.btnPrimary, textDecoration: "none", fontSize: "0.8rem" }}
         >
-          Download Study Report ↓
+          {bi("download_study_report")} ↓
         </a>
       )}
       {isFailed && (
         <>
-          <span style={{ ...s.error, fontSize: "0.8rem" }}>{exportJob?.error_detail ?? "Export failed"}</span>
-          <button onClick={() => setExportId(null)} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>Retry</button>
+          <span style={{ ...s.error, fontSize: "0.8rem" }}>{exportJob?.error_detail ?? bi("error_occurred")}</span>
+          <button onClick={() => setExportId(null)} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>{bi("retry")}</button>
         </>
       )}
       {submitError && <span style={{ ...s.error, fontSize: "0.8rem" }}>{submitError}</span>}
@@ -2893,7 +2892,7 @@ function ScheduledReportsSection({ version }: { version: StudyVersionSummary }) 
       setShowModal(false);
       setName(""); setRecipientsRaw(""); setFirstRun(""); setSaveErr(null);
     },
-    onError: (e: unknown) => setSaveErr(e instanceof Error ? e.message : "Failed"),
+    onError: (e: unknown) => setSaveErr(e instanceof Error ? e.message : bi("error_occurred")),
   });
 
   const toggleMutation = useMutation({
@@ -2909,8 +2908,8 @@ function ScheduledReportsSection({ version }: { version: StudyVersionSummary }) 
 
   if (version.status !== "locked") {
     return (
-      <SectionCard title="Scheduled Reports">
-        <p style={s.muted}>Lock the version to configure scheduled reports.</p>
+      <SectionCard title={bi("scheduled_reports_section")}>
+        <p style={s.muted}>{bi("lock_first_scheduled")}</p>
       </SectionCard>
     );
   }
@@ -2924,11 +2923,11 @@ function ScheduledReportsSection({ version }: { version: StudyVersionSummary }) 
   };
 
   return (
-    <SectionCard title="Scheduled Reports">
+    <SectionCard title={bi("scheduled_reports_section")}>
       {reports.map((r) => (
         <div key={r.id} style={srStyle.row}>
           <span style={r.is_active ? srStyle.badge : srStyle.badgeOff}>
-            {r.is_active ? "active" : "paused"}
+            {r.is_active ? bi("active") : bi("pause")}
           </span>
           <div style={srStyle.label}>
             <strong>{r.name}</strong>
@@ -2943,33 +2942,33 @@ function ScheduledReportsSection({ version }: { version: StudyVersionSummary }) 
             onClick={() => toggleMutation.mutate({ id: r.id, is_active: !r.is_active })}
             style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "2px 8px" }}
           >
-            {r.is_active ? "Pause" : "Resume"}
+            {r.is_active ? bi("pause") : bi("resume")}
           </button>
           <button
-            onClick={() => { if (confirm("Delete this scheduled report?")) deleteMutation.mutate(r.id); }}
+            onClick={() => { if (confirm(`${bi("delete")} ${bi("scheduled_reports_section")}?`)) deleteMutation.mutate(r.id); }}
             style={{ ...s.btnGhost, fontSize: "0.75rem", padding: "2px 8px", color: "#dc2626" }}
           >
-            Delete
+            {bi("delete")}
           </button>
         </div>
       ))}
-      {reports.length === 0 && <p style={s.muted}>No scheduled reports yet.</p>}
+      {reports.length === 0 && <p style={s.muted}>{bi("no_scheduled_reports")}</p>}
 
       <button onClick={() => setShowModal(true)} style={{ ...s.btnPrimary, marginTop: 12, fontSize: "0.85rem" }}>
-        + New Scheduled Report
+        + {bi("new_scheduled_report")}
       </button>
 
       {showModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}
-          role="dialog" aria-modal="true" aria-label="New Scheduled Report">
+          role="dialog" aria-modal="true" aria-label={zh("new_scheduled_report")}>
           <div style={{ background: "#fff", borderRadius: 10, padding: 28, width: 440, maxWidth: "94vw", boxShadow: "0 8px 32px rgba(0,0,0,.18)" }}>
-            <h3 style={{ margin: "0 0 16px", fontSize: 16 }}>New Scheduled Report</h3>
-            <label style={s.label}>Report Name</label>
+            <h3 style={{ margin: "0 0 16px", fontSize: 16 }}>{bi("new_scheduled_report")}</h3>
+            <label style={s.label}>{bi("report_name")}</label>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Weekly Panel Summary"
               style={{ ...s.input, marginBottom: 10 }} />
             <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
               <div style={{ flex: 1 }}>
-                <label style={s.label}>Format</label>
+                <label style={s.label}>{bi("format")}</label>
                 <select value={fmt} onChange={(e) => setFmt(e.target.value as typeof fmt)} style={s.input}>
                   <option value="pdf">PDF</option>
                   <option value="docx">Word (.docx)</option>
@@ -2977,7 +2976,7 @@ function ScheduledReportsSection({ version }: { version: StudyVersionSummary }) 
                 </select>
               </div>
               <div style={{ flex: 1 }}>
-                <label style={s.label}>Frequency</label>
+                <label style={s.label}>{bi("frequency_label")}</label>
                 <select value={freq} onChange={(e) => setFreq(e.target.value as typeof freq)} style={s.input}>
                   <option value="daily">Daily</option>
                   <option value="weekly">Weekly</option>
@@ -2985,22 +2984,22 @@ function ScheduledReportsSection({ version }: { version: StudyVersionSummary }) 
                 </select>
               </div>
             </div>
-            <label style={s.label}>First Run At</label>
+            <label style={s.label}>{bi("first_run_at")}</label>
             <input type="datetime-local" value={firstRun} onChange={(e) => setFirstRun(e.target.value)}
               style={{ ...s.input, marginBottom: 10 }} />
-            <label style={s.label}>Recipients (comma-separated emails)</label>
+            <label style={s.label}>{bi("recipients")} (comma-separated emails)</label>
             <input value={recipientsRaw} onChange={(e) => setRecipientsRaw(e.target.value)}
               placeholder="alice@lab.com, bob@lab.com"
               style={{ ...s.input, marginBottom: 16 }} />
             {saveErr && <p style={{ ...s.error, marginBottom: 8 }}>{saveErr}</p>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button onClick={() => { setShowModal(false); setSaveErr(null); }} style={s.btnGhost}>Cancel</button>
+              <button onClick={() => { setShowModal(false); setSaveErr(null); }} style={s.btnGhost}>{bi("cancel")}</button>
               <button
                 disabled={!name || !firstRun || createMutation.isPending}
                 onClick={() => createMutation.mutate()}
                 style={s.btnPrimary}
               >
-                {createMutation.isPending ? "Saving…" : "Create"}
+                {createMutation.isPending ? bi("saving") : bi("create")}
               </button>
             </div>
           </div>
@@ -3073,8 +3072,8 @@ function AnalysisResult({
       <Stat label="N Correct" value={n_correct ?? "—"} />
       <Stat label="p-value" value={typeof p_value === "number" ? p_value.toFixed(4) : "—"} />
       <Stat
-        label="Significant"
-        value={significant === undefined ? "—" : significant ? "Yes ✓" : "No"}
+        label={bi("significant")}
+        value={significant === undefined ? "—" : significant ? bi("yes_check") : bi("no")}
         highlight={significant === true ? "green" : significant === false ? "red" : undefined}
       />
       {d_prime !== undefined && (
@@ -3104,7 +3103,7 @@ function AnovaResult({ result }: { result: Record<string, unknown> }) {
       <div style={cs.statRow}>
         <Stat label="F-statistic" value={fStat.toFixed(4)} />
         <Stat label="p-value" value={pValue.toFixed(4)} />
-        <Stat label="Significant" value={significant ? "Yes ✓" : "No"} highlight={significant ? "green" : "red"} />
+        <Stat label={bi("significant")} value={significant ? bi("yes_check") : bi("no")} highlight={significant ? "green" : "red"} />
       </div>
 
       <p style={cs.chartLabel}>Mean Score by Sample</p>
@@ -3193,7 +3192,7 @@ function MixedAnovaResult({ result }: { result: Record<string, unknown> }) {
         {pVal != null && <Stat label={correction === "none" ? "p (unc)" : "p (GG-corr)"} value={pVal.toFixed(4)} />}
         {eta2Val != null && <Stat label="η²" value={eta2Val.toFixed(3)} />}
         {effectRow?.significant != null && (
-          <Stat label="Significant" value={effectRow.significant ? "Yes ✓" : "No"} highlight={effectRow.significant ? "green" : "red"} />
+          <Stat label={bi("significant")} value={effectRow.significant ? bi("yes_check") : bi("no")} highlight={effectRow.significant ? "green" : "red"} />
         )}
       </div>
 
@@ -3470,7 +3469,7 @@ function TdsCurvesResult({ result }: { result: Record<string, unknown> }) {
   const [selSample, setSelSample] = useState(samples[0] ?? "");
 
   if (!samples.length || !attributes.length || !timeAxisMs.length) {
-    return <p style={cs.muted}>No TDS data to display.</p>;
+    return <p style={s.muted}>No TDS data to display.</p>;
   }
 
   const sampleRates = domRates[selSample] ?? {};
@@ -3566,7 +3565,7 @@ function TiParametersResult({ result }: { result: Record<string, unknown> }) {
     onset_slope: "Onset (I/s)", decay_slope: "Decay (I/s)",
   };
 
-  if (!samples.length) return <p style={cs.muted}>No TI data to display.</p>;
+  if (!samples.length) return <p style={s.muted}>No TI data to display.</p>;
 
   // Mean curve SVG for the selected sample
   const curve = meanCurves[selSample];
@@ -3687,13 +3686,13 @@ function FriedmanResult({ result }: { result: Record<string, unknown> }) {
         ))}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ fontSize: "0.85rem", fontWeight: 600, color: sig ? "#16a34a" : "#6b7280", background: sig ? "#f0fdf4" : "#f9fafb", borderRadius: 4, padding: "2px 8px", border: `1px solid ${sig ? "#86efac" : "#e5e7eb"}` }}>
-            {sig ? "Significant" : "Not significant"}
+            {sig ? bi("significant") : bi("not_significant")}
           </span>
         </div>
       </div>
 
       {/* Mean rank bar chart */}
-      <p style={{ ...cs.chartLabel, marginBottom: 6 }}>Mean rank by sample (lower = preferred)</p>
+      <p style={{ ...cs.chartLabel, marginBottom: 6 }}>{bi("mean_rank_chart_label")}</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
         {ranked.map((s, i) => (
           <div key={s} style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -3854,8 +3853,8 @@ function PrefmapResult({ result }: { result: Record<string, unknown> }) {
     <div style={{ marginTop: 10 }}>
       <div style={{ display: "flex", gap: 20, marginBottom: 8, flexWrap: "wrap" }}>
         <div>
-          <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>Model</div>
-          <div style={{ fontWeight: 700 }}>{model === "ideal" ? "Ideal-point" : "Vector"}</div>
+          <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>{bi("prefmap_model")}</div>
+          <div style={{ fontWeight: 700 }}>{model === "ideal" ? bi("prefmap_model_ideal") : bi("prefmap_model_vector")}</div>
         </div>
         <div>
           <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>PC1 var.</div>
@@ -4161,7 +4160,7 @@ function CorrespondenceResult({ result }: { result: Record<string, unknown> }) {
     ...Object.values(rowCoords).map((c) => c[1] ?? 0),
     ...Object.values(colCoords).map((c) => c[1] ?? 0),
   ];
-  if (allX.length === 0) return <p style={s.muted}>No coordinates.</p>;
+  if (allX.length === 0) return <p style={s.muted}>{bi("no_coordinates")}</p>;
 
   const xMin = Math.min(...allX), xMax = Math.max(...allX);
   const yMin = Math.min(...allY), yMax = Math.max(...allY);
@@ -4366,9 +4365,9 @@ function TextFrequencyResult({ result }: { result: Record<string, unknown> }) {
     <div style={{ marginTop: 10 }}>
       <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 12 }}>
         {[
-          ["Total responses", String(total ?? "—")],
-          ["Non-empty", String(nonEmpty ?? "—")],
-          ["Unique words", String(uniqueWords ?? "—")],
+          [bi("total_responses"), String(total ?? "—")],
+          [bi("non_empty"), String(nonEmpty ?? "—")],
+          [bi("unique_words"), String(uniqueWords ?? "—")],
         ].map(([label, val]) => (
           <div key={label} style={{ textAlign: "center" }}>
             <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>{label}</div>
@@ -4380,7 +4379,7 @@ function TextFrequencyResult({ result }: { result: Record<string, unknown> }) {
       {wordFreq.length > 0 && (
         <>
           <p style={{ margin: "0 0 6px", fontSize: "0.78rem", fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-            Top words
+            {bi("top_words")}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 16 }}>
             {wordFreq.map(({ word, count, pct }) => (
@@ -4399,7 +4398,7 @@ function TextFrequencyResult({ result }: { result: Record<string, unknown> }) {
       {responses.length > 0 && (
         <>
           <p style={{ margin: "0 0 4px", fontSize: "0.78rem", fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-            Responses ({responses.length})
+            {bi("responses")} ({responses.length})
           </p>
           <div style={{ maxHeight: showAll ? "none" : 200, overflow: "hidden", position: "relative" }}>
             <ul style={{ margin: 0, paddingLeft: "1.2rem", fontSize: "0.82rem", color: "#374151", lineHeight: 1.7 }}>
@@ -4411,7 +4410,7 @@ function TextFrequencyResult({ result }: { result: Record<string, unknown> }) {
           </div>
           {responses.length > 6 && (
             <button onClick={() => setShowAll((v) => !v)} style={{ marginTop: 4, background: "none", border: "none", color: "#2563eb", fontSize: "0.78rem", cursor: "pointer", padding: 0 }}>
-              {showAll ? "Show less ▲" : `Show all ${responses.length} responses ▼`}
+              {showAll ? `${bi("show_less_responses")} ▲` : `${bi("show_all_responses").replace("{n}", String(responses.length))} ▼`}
             </button>
           )}
         </>
@@ -4479,8 +4478,8 @@ function PanelMetricsSection({
 
   if (version.status !== "locked") {
     return (
-      <SectionCard title="Panel Performance">
-        <p style={s.muted}>Lock the version to view panel metrics.</p>
+      <SectionCard title={bi("panel_performance")}>
+        <p style={s.muted}>{bi("lock_first_panel_metrics")}</p>
       </SectionCard>
     );
   }
@@ -4500,23 +4499,23 @@ function PanelMetricsSection({
   };
 
   return (
-    <SectionCard title="Panel Performance">
+    <SectionCard title={bi("panel_performance")}>
       <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" as const, marginBottom: "1rem" }}>
         <label style={{ ...s.label, marginBottom: 0 }}>
-          Deployment
+          {bi("deployment_filter")}
           <select
             value={deploymentId}
             onChange={(e) => setDeploymentId(e.target.value)}
             style={{ ...s.input, marginTop: 2 }}
           >
-            <option value="">Select deployment…</option>
+            <option value="">{bi("select_deployment")}</option>
             {deployments.map((d) => (
               <option key={d.id} value={d.id}>{d.name} ({d.status})</option>
             ))}
           </select>
         </label>
         <label style={{ ...s.label, marginBottom: 0 }}>
-          Question code <span style={s.optional}>(blank = all)</span>
+          {bi("question_code_label")} <span style={s.optional}>(blank = all)</span>
           <input
             value={questionCode}
             onChange={(e) => setQuestionCode(e.target.value)}
@@ -4529,16 +4528,16 @@ function PanelMetricsSection({
           disabled={!deploymentId || isFetching}
           style={{ ...s.btnGhost, marginBottom: 0, alignSelf: "flex-end" }}
         >
-          {isFetching ? "Loading…" : "Refresh"}
+          {isFetching ? bi("loading") : bi("refresh")}
         </button>
       </div>
 
       {!deploymentId && (
-        <p style={s.muted}>Select a deployment to view per-panelist metrics.</p>
+        <p style={s.muted}>{bi("no_deployment_selected")}</p>
       )}
 
       {deploymentId && metrics.length === 0 && !isFetching && (
-        <p style={s.muted}>No metrics yet. Metrics are computed automatically after each session completes.</p>
+        <p style={s.muted}>{bi("no_metrics_yet")}</p>
       )}
 
       {Object.entries(byQuestion).map(([qCode, rows]) => (
@@ -4546,7 +4545,7 @@ function PanelMetricsSection({
           <p style={{ fontWeight: 600, fontSize: "0.875rem", marginBottom: "0.5rem", color: "#374151" }}>
             {qCode}
             <span style={{ ...s.muted, fontWeight: 400, marginLeft: 8 }}>
-              {rows[0]?.n_samples} samples · {rows[0]?.n_reps} rep{(rows[0]?.n_reps ?? 0) > 1 ? "s" : ""}
+              {rows[0]?.n_samples} {bi("n_samples_label")} · {rows[0]?.n_reps} {bi("n_reps_label")}{(rows[0]?.n_reps ?? 0) > 1 ? "s" : ""}
             </span>
           </p>
           <table style={{ ...cs.table, fontSize: "0.8rem" }}>
@@ -4617,26 +4616,26 @@ function ExportSection({ studyId, version }: { studyId: string; version: StudyVe
 
   if (version.status !== "locked") {
     return (
-      <SectionCard title="Exports">
-        <p style={s.muted}>Lock the version to export data.</p>
+      <SectionCard title={bi("exports")}>
+        <p style={s.muted}>{bi("lock_first_exports")}</p>
       </SectionCard>
     );
   }
 
   if (deployments.length === 0) {
     return (
-      <SectionCard title="Exports">
-        <p style={s.muted}>Create a deployment first.</p>
+      <SectionCard title={bi("exports")}>
+        <p style={s.muted}>{bi("create_deployment_first")}</p>
       </SectionCard>
     );
   }
 
   return (
-    <SectionCard title="Exports">
+    <SectionCard title={bi("exports")}>
       {exports.map((e) => (
         <ExportRow key={e.id} exp={e} />
       ))}
-      {exports.length === 0 && <p style={s.muted}>No exports yet.</p>}
+      {exports.length === 0 && <p style={s.muted}>{bi("no_data")}</p>}
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: exports.length > 0 ? "1rem" : "0.5rem", borderTop: exports.length > 0 ? "1px solid #e5e7eb" : "none", paddingTop: exports.length > 0 ? "1rem" : 0 }}>
         {deployments.length > 1 && (
@@ -4658,7 +4657,7 @@ function ExportSection({ studyId, version }: { studyId: string; version: StudyVe
           disabled={submitMutation.isPending}
           style={s.btnPrimary}
         >
-          {submitMutation.isPending ? "Queuing…" : "Export CSV"}
+          {submitMutation.isPending ? bi("queuing") : bi("export_csv")}
         </button>
       </div>
     </SectionCard>
@@ -4690,7 +4689,7 @@ function ExportRow({ exp }: { exp: ExportPublic }) {
           download={`export_${exp.id}.csv`}
           style={{ ...s.btnGhost, textDecoration: "none", fontSize: "0.8rem", padding: "0.3rem 0.75rem" }}
         >
-          Download ↓
+          {bi("download")} ↓
         </a>
       )}
       {exp.status === "failed" && exp.error_detail && (

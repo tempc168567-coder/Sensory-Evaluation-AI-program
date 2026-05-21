@@ -6,8 +6,9 @@ import { studiesApi, METHODS, type Study, type StudyCreate } from "../../api/stu
 import { useAuth } from "../../auth/context";
 import {
   notificationsApi, type NotificationPublic,
-  comparisonApi, type CompareRequest, type CompareResult, type StudyMetaCompare,
+  comparisonApi, type CompareRequest, type CompareResult,
 } from "../../api/editor";
+import { bi, zh } from "../../lib/i18n";
 
 export const studiesIndexRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -54,29 +55,29 @@ function StudiesPage() {
   return (
     <div style={s.page}>
       <header style={s.header}>
-        <h1 style={s.h1}>Studies</h1>
+        <h1 style={s.h1}>{bi("studies")}</h1>
         <div style={s.headerRight}>
           <span style={s.userLabel}>{user?.email}</span>
-          <Link to="/dashboard" style={s.navLink}>Dashboard</Link>
-          <Link to="/panelists" style={s.navLink}>Panelists</Link>
-          <Link to="/lexicons" style={s.navLink}>Lexicons</Link>
-          <Link to="/report-templates" style={s.navLink}>Templates</Link>
+          <Link to="/dashboard" style={s.navLink}>{bi("nav_dashboard")}</Link>
+          <Link to="/panelists" style={s.navLink}>{bi("nav_panelists")}</Link>
+          <Link to="/lexicons" style={s.navLink}>{bi("nav_lexicons")}</Link>
+          <Link to="/report-templates" style={s.navLink}>{bi("nav_templates")}</Link>
           {user?.role === "admin" && (
-            <Link to="/admin" style={s.navLink}>Admin</Link>
+            <Link to="/admin" style={s.navLink}>{bi("nav_admin")}</Link>
           )}
           <NotificationBell />
-          <button onClick={logout} style={s.btnGhost}>Sign out</button>
+          <button onClick={logout} style={s.btnGhost}>{bi("sign_out")}</button>
           <button onClick={() => setShowCompare(true)} style={s.btnGhost}>
-            Compare Studies
+            {bi("compare_studies")}
           </button>
           <button onClick={() => setShowCreate(true)} style={s.btnPrimary}>
-            + New Study
+            + {bi("new_study")}
           </button>
         </div>
       </header>
 
-      {isLoading && <p style={s.muted}>Loading…</p>}
-      {isError && <p style={s.error}>Failed to load studies.</p>}
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
+      {isError && <p style={s.error}>{bi("failed_load")}.</p>}
 
       {!isLoading && !isError && (
         <>
@@ -84,7 +85,8 @@ function StudiesPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by code or title…"
+              placeholder={zh("search_placeholder")}
+              aria-label={zh("search")}
               style={{ ...s.input, width: 280 }}
             />
             {search && (
@@ -97,10 +99,10 @@ function StudiesPage() {
           <table style={s.table}>
             <thead>
               <tr>
-                <th style={s.th}>Code</th>
-                <th style={s.th}>Title</th>
-                <th style={s.th}>Method</th>
-                <th style={s.th}>Created</th>
+                <th style={s.th}>{bi("code")}</th>
+                <th style={s.th}>{bi("title")}</th>
+                <th style={s.th}>{bi("method")}</th>
+                <th style={s.th}>{bi("created")}</th>
                 <th style={s.th}></th>
               </tr>
             </thead>
@@ -108,7 +110,7 @@ function StudiesPage() {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={5} style={{ ...s.td, color: "#9ca3af", textAlign: "center" }}>
-                    {studies.length === 0 ? "No studies yet — create one to get started." : "No matches."}
+                    {studies.length === 0 ? bi("no_studies_create") : bi("no_matches")}
                   </td>
                 </tr>
               )}
@@ -130,17 +132,17 @@ function StudiesPage() {
                     <button
                       onClick={() => setCloneSource({ id: study.id, code: study.code, title: study.title })}
                       style={{ ...s.btnGhost, fontSize: "0.78rem", padding: "0.25rem 0.6rem" }}
-                      title="Clone this study"
+                      title={zh("clone")}
                     >
-                      Clone
+                      {bi("clone")}
                     </button>
                     <button
                       onClick={(e) => handleDelete(e, study)}
                       disabled={deleteMutation.isPending}
                       style={{ ...s.btnDanger, fontSize: "0.78rem", padding: "0.25rem 0.6rem", marginLeft: 6 }}
-                      title="Delete this study"
+                      title={zh("delete")}
                     >
-                      Delete
+                      {bi("delete")}
                     </button>
                   </td>
                 </tr>
@@ -217,8 +219,8 @@ function NotificationBell() {
           fontSize: "1.05rem",
           lineHeight: 1,
         }}
-        title="Notifications"
-        aria-label="Notifications"
+        title={zh("notifications")}
+        aria-label={zh("notifications")}
       >
         🔔
         {unreadCount > 0 && (
@@ -258,14 +260,14 @@ function NotificationBell() {
         }}>
           <div style={{ padding: "0.75rem 1rem", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontWeight: 600, fontSize: "0.875rem" }}>
-              Notifications{unreadCount > 0 ? ` · ${unreadCount} unread` : ""}
+              {bi("notifications")}{unreadCount > 0 ? ` · ${unreadCount} unread` : ""}
             </span>
           </div>
 
           <div style={{ maxHeight: 380, overflowY: "auto" as const }}>
             {notifications.length === 0 && (
               <p style={{ padding: "1rem", color: "#9ca3af", fontSize: "0.875rem", margin: 0, textAlign: "center" as const }}>
-                No notifications yet
+                {bi("no_notifications")}
               </p>
             )}
             {notifications.map((n) => {
@@ -350,10 +352,10 @@ function CreateStudyModal({ onClose }: { onClose: () => void }) {
   return (
     <div style={s.overlay} onClick={onClose}>
       <div style={s.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 style={s.modalTitle}>New Study</h2>
+        <h2 style={s.modalTitle}>{bi("new_study")}</h2>
         <form onSubmit={handleSubmit} style={s.form}>
           <label style={s.label}>
-            Code <span style={s.hint}>(uppercase, e.g. STUDY_001)</span>
+            {bi("code")} <span style={s.hint}>(uppercase, e.g. STUDY_001)</span>
             <input
               value={form.code}
               onChange={(e) => set("code", e.target.value.toUpperCase())}
@@ -364,7 +366,7 @@ function CreateStudyModal({ onClose }: { onClose: () => void }) {
             />
           </label>
           <label style={s.label}>
-            Title
+            {bi("title")}
             <input
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
@@ -373,7 +375,7 @@ function CreateStudyModal({ onClose }: { onClose: () => void }) {
             />
           </label>
           <label style={s.label}>
-            Method
+            {bi("method")}
             <select
               value={form.method}
               onChange={(e) => set("method", e.target.value)}
@@ -385,7 +387,7 @@ function CreateStudyModal({ onClose }: { onClose: () => void }) {
             </select>
           </label>
           <label style={s.label}>
-            Description <span style={s.hint}>(optional)</span>
+            {bi("description")} <span style={s.hint}>({bi("optional")})</span>
             <textarea
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
@@ -396,10 +398,10 @@ function CreateStudyModal({ onClose }: { onClose: () => void }) {
           {error && <p style={s.error}>{error}</p>}
           <div style={s.modalActions}>
             <button type="button" onClick={onClose} style={s.btnGhost}>
-              Cancel
+              {bi("cancel")}
             </button>
             <button type="submit" disabled={mutation.isPending} style={s.btnPrimary}>
-              {mutation.isPending ? "Creating…" : "Create"}
+              {mutation.isPending ? bi("submitting") : bi("create")}
             </button>
           </div>
         </form>
@@ -443,14 +445,14 @@ function CloneStudyModal({
   return (
     <div style={s.overlay} onClick={onClose}>
       <div style={s.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 style={s.modalTitle}>Clone Study</h2>
+        <h2 style={s.modalTitle}>{bi("clone")} Study</h2>
         <p style={{ ...s.hint, marginBottom: "1rem", fontSize: "0.85rem" }}>
           Copies questions, options, and samples from <strong>{source.code}</strong> into a new draft study.
           Design matrices and deployments are not copied.
         </p>
         <form onSubmit={handleSubmit} style={s.form}>
           <label style={s.label}>
-            New Code <span style={s.hint}>(uppercase)</span>
+            New {bi("code")} <span style={s.hint}>(uppercase)</span>
             <input
               value={code}
               onChange={(e) => { setCode(e.target.value.toUpperCase()); setError(null); }}
@@ -461,7 +463,7 @@ function CloneStudyModal({
             />
           </label>
           <label style={s.label}>
-            New Title
+            New {bi("title")}
             <input
               value={title}
               onChange={(e) => { setTitle(e.target.value); setError(null); }}
@@ -472,10 +474,10 @@ function CloneStudyModal({
           {error && <p style={s.error}>{error}</p>}
           <div style={s.modalActions}>
             <button type="button" onClick={onClose} style={s.btnGhost}>
-              Cancel
+              {bi("cancel")}
             </button>
             <button type="submit" disabled={mutation.isPending} style={s.btnPrimary}>
-              {mutation.isPending ? "Cloning…" : "Clone"}
+              {mutation.isPending ? bi("submitting") : bi("clone")}
             </button>
           </div>
         </form>
@@ -545,7 +547,7 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
   return (
     <div style={cmStyle.overlay} role="dialog" aria-modal="true" aria-label="Compare Studies">
       <div style={cmStyle.box}>
-        <h3 style={{ margin: "0 0 16px", fontSize: 17 }}>Compare Studies</h3>
+        <h3 style={{ margin: "0 0 16px", fontSize: 17 }}>{bi("compare_studies")}</h3>
 
         <p style={{ fontSize: 12, fontWeight: 700, color: "#6b7280", textTransform: "uppercase" as const, letterSpacing: ".04em", marginBottom: 6 }}>
           Select Studies (2–5)
@@ -588,10 +590,10 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
             onClick={handleCompare}
             style={{ background: "#2563eb", color: "#fff", border: "none", borderRadius: 7, padding: "8px 18px", fontWeight: 600, cursor: "pointer", opacity: selected.size < 2 ? .5 : 1 }}
           >
-            {loading ? "Comparing…" : "Compare"}
+            {loading ? bi("submitting") : bi("compare")}
           </button>
           <button onClick={onClose} style={{ background: "transparent", border: "1px solid #d1d5db", borderRadius: 7, padding: "8px 14px", cursor: "pointer" }}>
-            Close
+            {bi("close")}
           </button>
         </div>
 
@@ -683,7 +685,7 @@ const s = {
   form: { display: "flex", flexDirection: "column" as const, gap: "0.9rem" },
   label: { display: "flex", flexDirection: "column" as const, gap: "0.3rem", fontSize: "0.875rem", fontWeight: 500 },
   hint: { fontWeight: 400, color: "#9ca3af" },
-  input: { padding: "0.45rem 0.75rem", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.9rem", fontFamily: "inherit" },
+  inputModal: { padding: "0.45rem 0.75rem", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.9rem", fontFamily: "inherit" },
   error: { color: "#dc2626", fontSize: "0.875rem", margin: 0 },
   modalActions: { display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" },
 } as const;

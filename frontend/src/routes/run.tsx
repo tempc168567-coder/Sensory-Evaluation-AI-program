@@ -9,6 +9,7 @@ import {
   type RunnerQuestion,
   type SessionStartResponse,
 } from "../api/runner";
+import { bi } from "../lib/i18n";
 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
@@ -48,7 +49,7 @@ function RunnerPage() {
   if (!token) {
     return (
       <Shell>
-        <ErrorCard message="No deployment token in URL. Access this page via the link provided by your researcher." />
+        <ErrorCard message={bi("runner_no_token")} />
       </Shell>
     );
   }
@@ -105,12 +106,12 @@ function RunnerPage() {
     return (
       <Shell>
         <div style={s.card}>
-          <div style={s.logo}>Sensory Platform</div>
-          <h1 style={s.title}>Welcome</h1>
-          <p style={s.subtitle}>Enter your Panelist ID to begin the evaluation.</p>
+          <div style={s.logo}>{bi("app_name")}</div>
+          <h1 style={s.title}>{bi("runner_welcome")}</h1>
+          <p style={s.subtitle}>{bi("runner_enter_id")}</p>
           <form onSubmit={handleStart} style={s.form}>
             <label style={s.label}>
-              Panelist ID
+              {bi("panelist_id")}
               <input
                 value={panelistId}
                 onChange={(e) => setPanelistId(e.target.value)}
@@ -122,7 +123,7 @@ function RunnerPage() {
             </label>
             {error && <p style={s.error}>{error}</p>}
             <button type="submit" disabled={loading} style={s.btnPrimary}>
-              {loading ? "Starting…" : "Start Evaluation"}
+              {loading ? bi("runner_starting") : bi("runner_start_eval")}
             </button>
           </form>
         </div>
@@ -137,12 +138,12 @@ function RunnerPage() {
     return (
       <Shell>
         <div style={s.card}>
-          <p style={s.stepLabel}>Triangle Test</p>
+          <p style={s.stepLabel}>{bi("runner_triangle_test")}</p>
           <h2 style={s.questionPrompt}>
-            {question?.prompt ?? "Please identify the odd sample."}
+            {question?.prompt ?? bi("runner_instruction")}
           </h2>
           <p style={s.instruction}>
-            Taste the three samples below. Select the one sample that is <strong>different</strong> from the other two.
+            {bi("runner_instruction")}
           </p>
 
           <div style={s.cupRow}>
@@ -158,7 +159,7 @@ function RunnerPage() {
                     ...(isSelected ? s.cupSelected : s.cupIdle),
                   }}
                 >
-                  <span style={s.cupLabel}>Sample</span>
+                  <span style={s.cupLabel}>{bi("runner_sample")}</span>
                   <span style={s.cupCode}>{srv.blind_code}</span>
                 </button>
               );
@@ -168,14 +169,14 @@ function RunnerPage() {
           {selected && (
             <div style={s.confirmRow}>
               <p style={s.confirmText}>
-                You selected <strong>{selected.blind_code}</strong> as the odd sample.
+                {bi("runner_you_selected").replace("{code}", selected.blind_code)}
               </p>
               <button
                 onClick={handleConfirm}
                 disabled={loading}
                 style={s.btnConfirm}
               >
-                {phase === "submitted" ? "Submitting…" : loading ? "Submitting…" : "Confirm"}
+                {phase === "submitted" || loading ? bi("runner_submitting") : bi("runner_confirm")}
               </button>
             </div>
           )}
@@ -191,9 +192,9 @@ function RunnerPage() {
       <Shell>
         <div style={s.card}>
           <div style={s.checkmark}>✓</div>
-          <h1 style={s.title}>Thank You!</h1>
+          <h1 style={s.title}>{bi("runner_thank_you")}</h1>
           <p style={s.subtitle}>
-            Your response has been recorded. You may close this window.
+            {bi("runner_response_recorded")}
           </p>
         </div>
       </Shell>
@@ -216,7 +217,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function ErrorCard({ message }: { message: string }) {
   return (
     <div style={s.card}>
-      <h2 style={{ color: "#dc2626", marginBottom: "0.5rem" }}>Error</h2>
+      <h2 style={{ color: "#dc2626", marginBottom: "0.5rem" }}>{bi("runner_error")}</h2>
       <p style={{ color: "#6b7280" }}>{message}</p>
     </div>
   );

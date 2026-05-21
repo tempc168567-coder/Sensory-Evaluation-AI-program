@@ -7,9 +7,9 @@ import {
   lexiconsApi,
   type AttributePublic,
   type LexiconCreate,
-  type LexiconDetail,
   type LexiconPublic,
 } from "../api/lexicons";
+import { bi } from "../lib/i18n";
 
 export const lexiconsRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -26,8 +26,8 @@ function LexiconsPage() {
   return (
     <div style={s.page}>
       <header style={s.header}>
-        <button onClick={() => navigate({ to: "/studies" })} style={s.backBtn}>← Studies</button>
-        <h1 style={s.h1}>Lexicons</h1>
+        <button onClick={() => navigate({ to: "/studies" })} style={s.backBtn}>← {bi("studies")}</button>
+        <h1 style={s.h1}>{bi("lexicons")}</h1>
       </header>
 
       <div style={s.tabs}>
@@ -37,7 +37,7 @@ function LexiconsPage() {
             onClick={() => setTab(t)}
             style={{ ...s.tabBtn, ...(tab === t ? s.tabActive : {}) }}
           >
-            {t === "lexicons" ? "Lexicons" : "Attributes"}
+            {t === "lexicons" ? bi("lexicons") : bi("attributes")}
           </button>
         ))}
       </div>
@@ -98,7 +98,7 @@ function LexiconsTab() {
           style={{ ...s.input, minWidth: 220 }}
         />
         <button onClick={() => setShowCreate((v) => !v)} style={s.btnPrimary}>
-          + New Lexicon
+          + New {bi("lexicons")}
         </button>
       </div>
 
@@ -110,8 +110,8 @@ function LexiconsTab() {
         />
       )}
 
-      {isLoading && <p style={s.muted}>Loading…</p>}
-      {!isLoading && lexicons.length === 0 && <p style={s.muted}>No lexicons yet.</p>}
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
+      {!isLoading && lexicons.length === 0 && <p style={s.muted}>No {bi("lexicons")} yet.</p>}
 
       {lexicons.map((lex) => (
         <div key={lex.id} style={s.lexCard}>
@@ -140,7 +140,7 @@ function LexiconsTab() {
                 disabled={cloneMutation.isPending}
                 style={s.btnGhost}
               >
-                Clone
+                {bi("clone")}
               </button>
               <button
                 onClick={() => { if (confirm(`Delete "${lex.name}"?`)) deleteMutation.mutate(lex.id); }}
@@ -195,9 +195,9 @@ function CreateLexiconForm({
       </label>
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={handleSubmit} disabled={!name.trim() || isPending} style={{ ...s.btnPrimary, opacity: !name.trim() || isPending ? 0.5 : 1 }}>
-          {isPending ? "Creating…" : "Create"}
+          {isPending ? bi("submitting") : bi("create")}
         </button>
-        <button onClick={onCancel} style={s.btnGhost}>Cancel</button>
+        <button onClick={onCancel} style={s.btnGhost}>{bi("cancel")}</button>
       </div>
     </div>
   );
@@ -258,17 +258,17 @@ function LexiconDetailPanel({ lexicon }: { lexicon: LexiconPublic }) {
         {editing ? (
           <>
             <input value={editName} onChange={(e) => setEditName(e.target.value)} style={{ ...s.input, flex: 1 }} />
-            <button onClick={() => patchMutation.mutate(editName)} disabled={patchMutation.isPending} style={s.btnPrimary}>Save</button>
-            <button onClick={() => setEditing(false)} style={s.btnGhost}>Cancel</button>
+            <button onClick={() => patchMutation.mutate(editName)} disabled={patchMutation.isPending} style={s.btnPrimary}>{bi("save")}</button>
+            <button onClick={() => setEditing(false)} style={s.btnGhost}>{bi("cancel")}</button>
           </>
         ) : (
-          <button onClick={() => setEditing(true)} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>Rename</button>
+          <button onClick={() => setEditing(true)} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>{bi("edit")}</button>
         )}
       </div>
 
       {/* Current attributes */}
       <p style={{ ...s.cardTitle, marginBottom: "0.5rem" }}>Attributes in this lexicon</p>
-      {!detail && <p style={s.muted}>Loading…</p>}
+      {!detail && <p style={s.muted}>{bi("loading")}</p>}
       {detail && detail.attributes.length === 0 && <p style={s.muted}>No attributes yet. Search below to add.</p>}
       {detail?.attributes.map((attr) => (
         <AttributeRow
@@ -280,7 +280,7 @@ function LexiconDetailPanel({ lexicon }: { lexicon: LexiconPublic }) {
 
       {/* Add attribute search */}
       <div style={{ marginTop: "0.75rem", borderTop: "1px solid #e5e7eb", paddingTop: "0.75rem" }}>
-        <p style={{ ...s.muted, fontWeight: 600, marginBottom: 6 }}>Add attribute</p>
+        <p style={{ ...s.muted, fontWeight: 600, marginBottom: 6 }}>{bi("add")} {bi("attributes")}</p>
         <input
           value={attrSearch}
           onChange={(e) => setAttrSearch(e.target.value)}
@@ -366,7 +366,7 @@ function AttributesTab() {
           {MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
         <button onClick={() => setShowCreate((v) => !v)} style={s.btnPrimary}>
-          + New Attribute
+          + New {bi("attributes")}
         </button>
       </div>
 
@@ -378,8 +378,8 @@ function AttributesTab() {
         />
       )}
 
-      {isLoading && <p style={s.muted}>Loading…</p>}
-      {!isLoading && attrs.length === 0 && <p style={s.muted}>No attributes found.</p>}
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
+      {!isLoading && attrs.length === 0 && <p style={s.muted}>No {bi("attributes")} found.</p>}
 
       {attrs.map((attr) => (
         <div key={attr.id}>
@@ -393,7 +393,7 @@ function AttributesTab() {
             {attr.modality && <span style={s.badge}>{attr.modality}</span>}
             {attr.definition && <span style={{ ...s.muted, flex: 1 }}>{attr.definition.slice(0, 100)}</span>}
             <button onClick={() => setEditingId((id) => (id === attr.id ? null : attr.id))} style={s.btnGhost}>
-              Edit
+              {bi("edit")}
             </button>
             <button
               onClick={() => { if (confirm(`Delete "${attr.term}"?`)) deleteMutation.mutate(attr.id); }}
@@ -455,9 +455,9 @@ function CreateAttributeForm({
           disabled={!term.trim() || isPending}
           style={{ ...s.btnPrimary, opacity: !term.trim() || isPending ? 0.5 : 1 }}
         >
-          {isPending ? "Creating…" : "Create"}
+          {isPending ? bi("submitting") : bi("create")}
         </button>
-        <button onClick={onCancel} style={s.btnGhost}>Cancel</button>
+        <button onClick={onCancel} style={s.btnGhost}>{bi("cancel")}</button>
       </div>
     </div>
   );
@@ -499,9 +499,9 @@ function EditAttributeForm({ attr, onDone }: { attr: AttributePublic; onDone: ()
       </label>
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={() => patchMutation.mutate()} disabled={patchMutation.isPending} style={s.btnPrimary}>
-          {patchMutation.isPending ? "Saving…" : "Save"}
+          {patchMutation.isPending ? bi("saving") : bi("save")}
         </button>
-        <button onClick={onDone} style={s.btnGhost}>Cancel</button>
+        <button onClick={onDone} style={s.btnGhost}>{bi("cancel")}</button>
       </div>
     </div>
   );

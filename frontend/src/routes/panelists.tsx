@@ -12,6 +12,7 @@ import {
   type PanelPublic,
   type PanelistPublic,
 } from "../api/editor";
+import { bi, zh } from "../lib/i18n";
 
 export const panelistsRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -30,8 +31,8 @@ function PanelistsPage() {
   return (
     <div style={s.page}>
       <header style={s.header}>
-        <button onClick={() => navigate({ to: "/studies" })} style={s.backBtn}>← Studies</button>
-        <h1 style={s.h1}>Panelists</h1>
+        <button onClick={() => navigate({ to: "/studies" })} style={s.backBtn}>← {bi("studies")}</button>
+        <h1 style={s.h1}>{bi("panelists")}</h1>
       </header>
 
       <div style={s.tabs}>
@@ -41,7 +42,7 @@ function PanelistsPage() {
             onClick={() => setTab(t)}
             style={{ ...s.tabBtn, ...(tab === t ? s.tabActive : {}) }}
           >
-            {t === "panelists" ? "Panelists" : t === "panels" ? "Panels" : "Import"}
+            {t === "panelists" ? bi("panelists") : t === "panels" ? bi("panels") : bi("import")}
           </button>
         ))}
       </div>
@@ -108,14 +109,15 @@ function PanelistsTab() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search ID, name, email…"
+          placeholder={zh("search")}
+          aria-label={zh("search")}
           style={{ ...s.input, minWidth: 220 }}
         />
         <label style={s.checkLabel}>
           <input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />
-          Active only
+          {bi("active")} only
         </label>
-        <span style={s.muted}>{panelists.length} panelists</span>
+        <span style={s.muted}>{panelists.length} {bi("panelists")}</span>
         {selectedIds.size > 0 && (
           <button onClick={() => setShowBulkTag(true)} style={s.btnSm}>
             🏷 Tag {selectedIds.size} selected
@@ -141,9 +143,9 @@ function PanelistsTab() {
         </div>
       )}
 
-      {isLoading && <p style={s.muted}>Loading…</p>}
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
       {!isLoading && panelists.length === 0 && (
-        <p style={s.muted}>No panelists found. Use the Import tab to upload a CSV.</p>
+        <p style={s.muted}>No panelists found. Use the {bi("import")} tab to upload a CSV.</p>
       )}
 
       {/* Select all header */}
@@ -185,7 +187,7 @@ function PanelistsTab() {
                 background: p.is_active ? "#dcfce7" : "#f3f4f6",
                 color: p.is_active ? "#166534" : "#6b7280",
               }}>
-                {p.is_active ? "Active" : "Inactive"}
+                {p.is_active ? bi("active") : bi("inactive")}
               </span>
             )}
             <span style={s.chevron}>{expandedId === p.id ? "▲" : "▼"}</span>
@@ -319,13 +321,13 @@ function BulkTagModal({
         {error && <p style={sm.error}>{error}</p>}
 
         <div style={sm.footer}>
-          <button onClick={onClose} style={sm.btnGhost}>Cancel</button>
+          <button onClick={onClose} style={sm.btnGhost}>{bi("cancel")}</button>
           <button
             disabled={mutation.isPending || (addTags.length === 0 && removeTags.length === 0)}
             onClick={() => mutation.mutate({ panelist_ids: selectedIds, add_tags: addTags, remove_tags: removeTags })}
             style={sm.btnPrimary}
           >
-            {mutation.isPending ? "Applying…" : "Apply"}
+            {mutation.isPending ? bi("submitting") : bi("confirm")}
           </button>
         </div>
       </div>
@@ -423,7 +425,7 @@ function PanelistEditPanel({
           <li>Invitations deleted: {anonymizeResult.invitations_deleted}</li>
           <li>Schedule slots cancelled: {anonymizeResult.slots_cancelled}</li>
         </ul>
-        <button onClick={onClose} style={s.btnGhost}>Close</button>
+        <button onClick={onClose} style={s.btnGhost}>{bi("close")}</button>
       </div>
     );
   }
@@ -441,7 +443,7 @@ function PanelistEditPanel({
         <>
           <div style={s.editGrid}>
             <label style={s.label}>
-              Display name
+              {bi("display_name")}
               <input
                 value={form.display_name}
                 onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))}
@@ -449,7 +451,7 @@ function PanelistEditPanel({
               />
             </label>
             <label style={s.label}>
-              Email
+              {bi("email")}
               <input
                 type="email"
                 value={form.email}
@@ -458,7 +460,7 @@ function PanelistEditPanel({
               />
             </label>
             <label style={s.label}>
-              Phone
+              {bi("phone")}
               <input
                 value={form.phone}
                 onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
@@ -471,15 +473,15 @@ function PanelistEditPanel({
                 checked={form.is_active}
                 onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
               />
-              Active
+              {bi("active")}
             </label>
           </div>
           {error && <p style={s.error}>{error}</p>}
           <div style={{ display: "flex", gap: 8, marginTop: "0.75rem", flexWrap: "wrap" }}>
             <button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending} style={s.btnPrimary}>
-              {updateMutation.isPending ? "Saving…" : "Save"}
+              {updateMutation.isPending ? bi("saving") : bi("save")}
             </button>
-            <button onClick={onClose} style={s.btnGhost}>Cancel</button>
+            <button onClick={onClose} style={s.btnGhost}>{bi("cancel")}</button>
             {panelist.portal_token && (
               <button
                 onClick={() => {
@@ -498,10 +500,10 @@ function PanelistEditPanel({
               style={{ ...s.btnGhost, color: "#b45309", borderColor: "#fcd34d", marginLeft: "auto" }}
               title="GDPR right-to-erasure: permanently erase all PII"
             >
-              {anonymizeMutation.isPending ? "Anonymizing…" : "Anonymize (GDPR)"}
+              {anonymizeMutation.isPending ? bi("submitting") : "Anonymize (GDPR)"}
             </button>
             <button onClick={onDelete} style={{ ...s.btnGhost, color: "#dc2626", borderColor: "#fca5a5" }}>
-              Delete
+              {bi("delete")}
             </button>
           </div>
         </>
@@ -509,7 +511,7 @@ function PanelistEditPanel({
 
       {isAnonymized && (
         <div style={{ display: "flex", gap: 8, marginTop: "0.75rem" }}>
-          <button onClick={onClose} style={s.btnGhost}>Close</button>
+          <button onClick={onClose} style={s.btnGhost}>{bi("close")}</button>
         </div>
       )}
     </div>
@@ -546,37 +548,37 @@ function PanelsTab() {
   return (
     <section style={s.card}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-        <span style={s.muted}>{panels.length} panels</span>
+        <span style={s.muted}>{panels.length} {bi("panels")}</span>
         <button onClick={() => setShowCreate((v) => !v)} style={s.btnPrimary}>
-          {showCreate ? "Cancel" : "+ New Panel"}
+          {showCreate ? bi("cancel") : `+ New ${bi("panel")}`}
         </button>
       </div>
 
       {showCreate && (
         <div style={s.createForm}>
           <label style={s.label}>
-            Name
+            {bi("name")}
             <input value={newPanel.name} onChange={(e) => setNewPanel((f) => ({ ...f, name: e.target.value }))} style={s.input} />
           </label>
           <label style={s.label}>
-            Type
+            {bi("type")}
             <select value={newPanel.type} onChange={(e) => setNewPanel((f) => ({ ...f, type: e.target.value }))} style={s.input}>
               {PANEL_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <label style={s.label}>
-            Description <span style={s.optional}>(optional)</span>
+            {bi("description")} <span style={s.optional}>({bi("optional")})</span>
             <input value={newPanel.description} onChange={(e) => setNewPanel((f) => ({ ...f, description: e.target.value }))} style={s.input} />
           </label>
           {createError && <p style={s.error}>{createError}</p>}
           <button onClick={() => createMutation.mutate()} disabled={!newPanel.name || createMutation.isPending} style={s.btnPrimary}>
-            {createMutation.isPending ? "Creating…" : "Create Panel"}
+            {createMutation.isPending ? bi("submitting") : `${bi("create")} ${bi("panel")}`}
           </button>
         </div>
       )}
 
-      {isLoading && <p style={s.muted}>Loading…</p>}
-      {!isLoading && panels.length === 0 && <p style={s.muted}>No panels yet.</p>}
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
+      {!isLoading && panels.length === 0 && <p style={s.muted}>No {bi("panels")} yet.</p>}
 
       {panels.map((panel) => (
         <div key={panel.id} style={s.panelCard}>
@@ -643,19 +645,19 @@ function PanelMembersPanel({ panel }: { panel: PanelPublic }) {
   return (
     <div style={s.membersPanel}>
       {/* Members list */}
-      {membersLoading && <p style={s.muted}>Loading members…</p>}
-      {!membersLoading && members.length === 0 && <p style={s.muted}>No members yet.</p>}
+      {membersLoading && <p style={s.muted}>{bi("loading")}</p>}
+      {!membersLoading && members.length === 0 && <p style={s.muted}>No {bi("members")} yet.</p>}
       {members.map((m) => (
         <MemberRow key={m.membership_id} member={m} onRemove={() => removeMutation.mutate(m.membership_id)} />
       ))}
 
       {/* Add member */}
       <div style={{ marginTop: "0.75rem", borderTop: "1px solid #e5e7eb", paddingTop: "0.75rem" }}>
-        <p style={{ ...s.muted, fontWeight: 600, marginBottom: 6 }}>Add member</p>
+        <p style={{ ...s.muted, fontWeight: 600, marginBottom: 6 }}>{bi("add_members")}</p>
         <input
           value={addSearch}
           onChange={(e) => setAddSearch(e.target.value)}
-          placeholder="Search panelist by ID, name, email…"
+          placeholder={zh("search")}
           style={{ ...s.input, width: "100%", marginBottom: 6 }}
         />
         {addError && <p style={s.error}>{addError}</p>}
@@ -724,7 +726,7 @@ function ImportTab() {
 
   return (
     <section style={s.card}>
-      <h2 style={s.cardTitle}>Import via CSV</h2>
+      <h2 style={s.cardTitle}>{bi("import")} via CSV</h2>
       <p style={s.muted}>
         Required column: <code style={s.code}>external_id</code>. Optional:{" "}
         <code style={s.code}>display_name</code>, <code style={s.code}>email</code>, <code style={s.code}>phone</code>.
@@ -737,14 +739,14 @@ function ImportTab() {
           disabled={!selectedFile || uploadMutation.isPending}
           style={{ ...s.btnPrimary, opacity: !selectedFile || uploadMutation.isPending ? 0.5 : 1 }}
         >
-          {uploadMutation.isPending ? "Uploading…" : "Import"}
+          {uploadMutation.isPending ? bi("submitting") : bi("import")}
         </button>
       </div>
       {uploadError && <p style={s.error}>{uploadError}</p>}
 
-      <h2 style={{ ...s.cardTitle, marginTop: "1.5rem" }}>Recent Imports</h2>
-      {isLoading && <p style={s.muted}>Loading…</p>}
-      {!isLoading && jobs.length === 0 && <p style={s.muted}>No imports yet.</p>}
+      <h2 style={{ ...s.cardTitle, marginTop: "1.5rem" }}>Recent {bi("import")}s</h2>
+      {isLoading && <p style={s.muted}>{bi("loading")}</p>}
+      {!isLoading && jobs.length === 0 && <p style={s.muted}>No {bi("import")}s yet.</p>}
       {jobs.map((job) => <ImportJobRow key={job.id} job={job} />)}
     </section>
   );

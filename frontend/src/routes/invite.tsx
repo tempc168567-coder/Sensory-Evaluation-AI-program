@@ -2,6 +2,7 @@ import { createRoute, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { rootRoute } from "./__root";
 import { acceptInvite } from "../api/editor";
+import { bi } from "../lib/i18n";
 
 export const inviteRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -60,7 +61,7 @@ function InvitePage() {
     <div style={s.page}>
       <div style={s.card}>
         <div style={s.logo}>
-          <span style={s.logoText}>Sensory Research Platform</span>
+          <span style={s.logoText}>{bi("app_name")}</span>
         </div>
         <h1 style={s.title}>Set up your account</h1>
         <p style={s.subtitle}>
@@ -69,7 +70,7 @@ function InvitePage() {
 
         <form onSubmit={handleSubmit} style={s.form}>
           <div style={s.field}>
-            <label style={s.label}>Full Name</label>
+            <label style={s.label}>{bi("name")}</label>
             <input
               type="text"
               required
@@ -81,7 +82,7 @@ function InvitePage() {
             />
           </div>
           <div style={s.field}>
-            <label style={s.label}>Password</label>
+            <label style={s.label}>{bi("password")}</label>
             <input
               type="password"
               required
@@ -92,7 +93,7 @@ function InvitePage() {
             />
           </div>
           <div style={s.field}>
-            <label style={s.label}>Confirm Password</label>
+            <label style={s.label}>{bi("confirm")} {bi("password")}</label>
             <input
               type="password"
               required
@@ -106,7 +107,7 @@ function InvitePage() {
           {error && <p style={s.error}>{error}</p>}
 
           <button type="submit" disabled={loading} style={s.btnPrimary}>
-            {loading ? "Setting up…" : "Accept Invitation"}
+            {loading ? bi("submitting") : bi("send_invitation")}
           </button>
         </form>
       </div>
