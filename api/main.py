@@ -151,7 +151,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(SlowAPIMiddleware)
 
-    app.include_router(health_router)
+    app.include_router(health_router, prefix="/api/v1/health")
     app.include_router(identity_router, prefix="/api/v1")
     app.include_router(studies_router, prefix="/api/v1")
     app.include_router(runtime_router, prefix="/api/v1")
