@@ -362,7 +362,7 @@ async def get_stats(
             text("""
                 SELECT
                   (SELECT COUNT(*) FROM studies WHERE organization_id = :org) AS total_studies,
-                  (SELECT COUNT(*) FROM panelists WHERE organization_id = :org) AS total_panelists,
+                  (SELECT COUNT(*) FROM panelists WHERE organization_id = :org AND deleted_at IS NULL) AS total_panelists,
                   (SELECT COUNT(*) FROM sessions s
                    JOIN deployments d ON d.id = s.deployment_id
                    JOIN study_versions sv ON sv.id = d.study_version_id

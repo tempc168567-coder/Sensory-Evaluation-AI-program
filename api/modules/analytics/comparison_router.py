@@ -81,18 +81,18 @@ async def compare_studies(
 
 async def _fetch_study_metas(study_ids: list[UUID], org_id: UUID, db) -> list[dict]:
     """Return the latest locked study_version for each requested study."""
-    id_list = ", ".join(f"'{str(sid)}'" for sid in study_ids)
-    rows = await db.execute(text(f"""
+    ids = [str(s) for s in study_ids]
+    rows = await db.execute(text("""
         SELECT DISTINCT ON (s.id)
             s.id AS study_id, s.code AS study_code, s.title AS study_title,
             sv.id AS version_id, sv.version_no
         FROM studies s
         JOIN study_versions sv ON sv.study_id = s.id
-        WHERE s.id IN ({id_list})
+        WHERE s.id = ANY(CAST(:ids AS uuid[]))
           AND s.organization_id = :org
           AND sv.status = 'locked'
         ORDER BY s.id, sv.version_no DESC
-    """), {"org": str(org_id)})
+    """), {"ids": ids, "org": str(org_id)})
     return [dict(r) for r in rows.mappings().all()]
 
 
@@ -102,17 +102,16 @@ async def _fetch_anova_means(
     question_code: str | None,
     db,
 ) -> tuple[dict[str, dict[str, float | None]], list[str]]:
-    id_list = ", ".join(f"'{str(sv)}'" for sv in sv_ids)
-    methods = "'anova_oneway', 'anova_mixed'"
-    rows = await db.execute(text(f"""
+    ids = [str(sv) for sv in sv_ids]
+    rows = await db.execute(text("""
         SELECT DISTINCT ON (a.study_version_id)
             a.study_version_id, a.result
         FROM analyses a
-        WHERE a.study_version_id IN ({id_list})
-          AND a.method IN ({methods})
+        WHERE a.study_version_id = ANY(CAST(:ids AS uuid[]))
+          AND a.method = ANY(ARRAY['anova_oneway', 'anova_mixed'])
           AND a.status = 'completed'
         ORDER BY a.study_version_id, a.created_at DESC
-    """))
+    """), {"ids": ids})
 
     all_samples: set[str] = set()
     raw: dict[str, dict[str, float | None]] = {}
@@ -141,18 +140,21 @@ async def _fetch_descriptive_means(
     question_code: str | None,
     db,
 ) -> tuple[dict[str, dict[str, float | None]], list[str]]:
-    id_list = ", ".join(f"'{str(sv)}'" for sv in sv_ids)
-    qcode_filter = "AND q_code = :qcode" if question_code else ""
+    ids = [str(sv) for sv in sv_ids]
+    qcode_filter = "AND question_code = :qcode" if question_code else ""
+    params: dict = {"ids": ids}
+    if question_code:
+        params["qcode"] = question_code
     rows = await db.execute(
         text(f"""
             SELECT study_version_id, sample_internal_code, AVG(numeric_value) AS mean_val
             FROM v_responses_flat
-            WHERE study_version_id IN ({id_list})
+            WHERE study_version_id = ANY(CAST(:ids AS uuid[]))
               AND numeric_value IS NOT NULL
               {qcode_filter}
             GROUP BY study_version_id, sample_internal_code
         """),
-        ({"qcode": question_code} if question_code else {}),
+        params,
     )
 
     all_samples: set[str] = set()
@@ -177,20 +179,18 @@ async def _fetch_completion_rates(
     study_keys: dict[UUID, str],
     db,
 ) -> tuple[dict[str, dict[str, float | None]], list[str]]:
-    id_list = ", ".join(f"'{str(sv)}'" for sv in sv_ids)
-    rows = await db.execute(text(f"""
-        SELECT sv_id, study_version_id,
+    ids = [str(sv) for sv in sv_ids]
+    rows = await db.execute(text("""
+        SELECT study_version_id,
                COUNT(*) FILTER (WHERE status='completed')::float / NULLIF(COUNT(*),0) AS rate
         FROM (
-            SELECT d.study_version_id,
-                   d.study_version_id AS sv_id,
-                   ses.status
+            SELECT d.study_version_id, ses.status
             FROM sessions ses
             JOIN deployments d ON d.id = ses.deployment_id
-            WHERE d.study_version_id IN ({id_list})
+            WHERE d.study_version_id = ANY(CAST(:ids AS uuid[]))
         ) sub
-        GROUP BY sv_id, study_version_id
-    """))
+        GROUP BY study_version_id
+    """), {"ids": ids})
 
     data: dict[str, dict[str, float | None]] = {
         "Completion Rate": {}
