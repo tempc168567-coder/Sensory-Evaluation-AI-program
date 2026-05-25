@@ -153,8 +153,8 @@ class RuntimeService:
         if next_slot is None:
             return None  # all slots exhausted
 
-        odd_pos = next_slot["odd_position"]  # 1-indexed position of the odd sample
-        correct_blind_code = str(next_slot["blind_codes"][odd_pos - 1])
+        odd_pos = next_slot.get("odd_position")
+        correct_blind_code = str(next_slot["blind_codes"][odd_pos - 1]) if odd_pos else None
 
         sp = SessionPlan(
             id=uuid4(),

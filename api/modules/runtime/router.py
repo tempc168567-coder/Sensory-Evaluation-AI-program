@@ -128,7 +128,7 @@ async def create_anonymous_panelist(
             text(
                 "INSERT INTO panelists "
                 "(id, organization_id, user_id, consent, is_active, created_at, updated_at) "
-                "VALUES (:id, :org_id, NULL, :consent::jsonb, TRUE, :now, :now)"
+                "VALUES (:id, :org_id, NULL, CAST(:consent AS JSONB), TRUE, :now, :now)"
             ),
             {
                 "id": str(panelist_id),
@@ -354,7 +354,7 @@ async def upload_timeseries(
             text(
                 "INSERT INTO response_values "
                 "(id, response_id, attribute_id, value_type, json_value, created_at) "
-                "VALUES (:id, :rid, NULL, 'json', :json::jsonb, :now)"
+                "VALUES (:id, :rid, NULL, 'json', CAST(:json AS JSONB), :now)"
             ),
             {"id": str(rv_id), "rid": str(response_id), "json": summary, "now": now},
         )
