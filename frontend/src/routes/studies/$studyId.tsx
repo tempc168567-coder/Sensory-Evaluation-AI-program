@@ -2763,9 +2763,9 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
         </button>
       )}
       {isRunning && <span style={{ ...s.muted, fontSize: "0.75rem" }}>{bi("generating_pdf")}</span>}
-      {isDone && exportJob?.download_url && (
+      {isDone && exportJob?.id && (
         <a
-          href={exportJob.download_url}
+          href={`/api/v1/exports/${exportJob.id}/download`}
           download={`report_${analysisId.slice(0, 8)}.pdf`}
           style={{ ...s.btnGhost, textDecoration: "none", fontSize: "0.78rem", padding: "0.25rem 0.6rem", color: "#2563eb" }}
         >
@@ -2835,9 +2835,9 @@ function StudyReportButton({ versionId }: { versionId: string }) {
         </>
       )}
       {isRunning && <span style={{ ...s.muted, fontSize: "0.8rem" }}>{bi("generating_report")}</span>}
-      {isDone && exportJob?.download_url && (
+      {isDone && exportJob?.id && (
         <a
-          href={exportJob.download_url}
+          href={`/api/v1/exports/${exportJob.id}/download`}
           download={`study_report_${versionId.slice(0, 8)}.${fmt}`}
           style={{ ...s.btnPrimary, textDecoration: "none", fontSize: "0.8rem" }}
         >

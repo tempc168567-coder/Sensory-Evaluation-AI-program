@@ -4,8 +4,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import httpx
 from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import select
 
 from api.core.config import get_settings
@@ -112,9 +113,24 @@ async def download_export(
         if export.status != "completed":
             raise Validation(errors=[{"path": "status", "code": "not_ready", "message": f"Export is {export.status}"}])
 
-    # Presigned URL stored in DB → redirect browser directly to MinIO
+    # Presigned URL stored in DB — proxy content through API (MinIO is not publicly reachable)
     if export.download_url and export.download_url.startswith("http"):
-        return RedirectResponse(url=export.download_url, status_code=302)
+        ext = _EXTENSION.get(export.export_type, ".bin")
+        media = _MEDIA_TYPE.get(export.export_type, "application/octet-stream")
+        filename = f"export_{export_id}{ext}"
+
+        async def _stream():
+            async with httpx.AsyncClient() as client:
+                async with client.stream("GET", export.download_url) as resp:
+                    resp.raise_for_status()
+                    async for chunk in resp.aiter_bytes(65536):
+                        yield chunk
+
+        return StreamingResponse(
+            _stream(),
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     ext = _EXTENSION.get(export.export_type, ".csv")
     media = _MEDIA_TYPE.get(export.export_type, "text/csv")
