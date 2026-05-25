@@ -234,25 +234,25 @@ function QuestionsSection({
                 style={s.input}
               >
                 <optgroup label={zh("descriptive")}>
-                  <option value="line_scale">line_scale</option>
+                  <option value="line_scale">線刻度量表 (Line Scale)</option>
                 </optgroup>
                 <optgroup label={zh("consumer")}>
-                  <option value="hedonic_9pt">hedonic_9pt</option>
-                  <option value="hedonic_face">hedonic_face</option>
-                  <option value="cata">cata</option>
-                  <option value="rata">rata</option>
-                  <option value="jar">jar</option>
-                  <option value="category">category</option>
-                  <option value="rank">rank</option>
-                  <option value="free_text">free_text</option>
-                  <option value="demographic">demographic</option>
+                  <option value="hedonic_9pt">9分喜好量表 (Hedonic 9-pt)</option>
+                  <option value="hedonic_face">臉譜喜好量表 (Hedonic Face)</option>
+                  <option value="cata">CATA 選擇適合分析法</option>
+                  <option value="rata">RATA 強度評分選擇法</option>
+                  <option value="jar">JAR 恰好適合量表</option>
+                  <option value="category">類別量表 (Category)</option>
+                  <option value="rank">排名 (Ranking)</option>
+                  <option value="free_text">自由填寫 (Free Text)</option>
+                  <option value="demographic">人口統計 (Demographic)</option>
                 </optgroup>
                 <optgroup label={zh("discrimination")}>
-                  <option value="triangle">triangle</option>
-                  <option value="duo_trio">duo_trio</option>
-                  <option value="tetrad">tetrad</option>
-                  <option value="two_afc">two_afc</option>
-                  <option value="three_afc">three_afc</option>
+                  <option value="triangle">三角測試 (Triangle)</option>
+                  <option value="duo_trio">雙三角測試 (Duo-Trio)</option>
+                  <option value="tetrad">四組測試 (Tetrad)</option>
+                  <option value="two_afc">二選一強迫選擇 (2-AFC)</option>
+                  <option value="three_afc">三選一強迫選擇 (3-AFC)</option>
                 </optgroup>
               </select>
               <button type="submit" disabled={addMutation.isPending} style={s.btnPrimary}>
@@ -626,15 +626,15 @@ function LineScaleConfigEditor({
           <input value={scaleMax} onChange={(e) => setScaleMax(e.target.value)} type="number" style={sInline.input} />
         </label>
         <label style={sInline.label}>
-          Step
+          步進 (Step)
           <input value={step} onChange={(e) => setStep(e.target.value)} type="number" step="0.1" min="0.01" style={sInline.input} />
         </label>
         <label style={sInline.label}>
-          Scale type
+          量表類型 (Scale type)
           <select value={scaleType} onChange={(e) => setScaleType(e.target.value)} style={sInline.input}>
-            <option value="unstructured_line">unstructured_line</option>
-            <option value="structured_line">structured_line</option>
-            <option value="continuous">continuous</option>
+            <option value="unstructured_line">非結構線 (Unstructured Line)</option>
+            <option value="structured_line">結構線 (Structured Line)</option>
+            <option value="continuous">連續 (Continuous)</option>
           </select>
         </label>
       </div>
@@ -646,7 +646,7 @@ function LineScaleConfigEditor({
 
       {/* Anchors */}
       <p style={{ margin: "0 0 0.4rem", fontSize: "0.78rem", fontWeight: 600, color: "#374151" }}>
-        {bi("anchors_label")} <span style={{ fontWeight: 400, color: "#9ca3af" }}>(position, label, optional reference)</span>
+        {bi("anchors_label")} <span style={{ fontWeight: 400, color: "#9ca3af" }}>(位置, 標籤, 選填參考 / position, label, optional reference)</span>
       </p>
       {anchors.map((a, i) => (
         <div key={i} style={{ display: "flex", gap: 6, marginBottom: 4, alignItems: "center" }}>
@@ -1345,18 +1345,18 @@ function DesignMatrixSection({
               style={{ ...s.input, width: 200 }}
             >
               <optgroup label={zh("discrimination")}>
-                <option value="triangle">Triangle</option>
-                <option value="duo_trio">Duo-Trio</option>
-                <option value="tetrad">Tetrad</option>
-                <option value="two_afc">2-AFC</option>
-                <option value="three_afc">3-AFC</option>
+                <option value="triangle">三角測試 (Triangle)</option>
+                <option value="duo_trio">雙三角測試 (Duo-Trio)</option>
+                <option value="tetrad">四組測試 (Tetrad)</option>
+                <option value="two_afc">二選一 (2-AFC)</option>
+                <option value="three_afc">三選一 (3-AFC)</option>
                 <option value="paired_comparison">{bi("design_paired_comparison")}</option>
               </optgroup>
               <optgroup label={`${zh("descriptive")} / ${zh("consumer")}`}>
-                <option value="williams">Williams Latin Square</option>
+                <option value="williams">威廉斯拉丁方格 (Williams Latin Square)</option>
                 <option value="complete_block">{bi("design_complete_block")}</option>
-                <option value="balanced_incomplete_block">Balanced Incomplete Block</option>
-                <option value="random">Random</option>
+                <option value="balanced_incomplete_block">平衡不完全區塊 (Balanced Incomplete Block)</option>
+                <option value="random">隨機 (Random)</option>
               </optgroup>
             </select>
           </label>
@@ -1492,13 +1492,13 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
               style={s.input}
             >
               <option value="in_booth">{bi("in_booth")}</option>
-              <option value="online">Online</option>
-              <option value="hybrid">Hybrid</option>
+              <option value="online">線上 (Online)</option>
+              <option value="hybrid">混合 (Hybrid)</option>
             </select>
           </label>
           <div style={{ display: "flex", gap: 12 }}>
             <label style={{ ...s.label, flex: 1 }}>
-              Opens at
+              開放時間 (Opens at)
               <input
                 type="datetime-local"
                 value={depForm.opens_at}
@@ -1508,7 +1508,7 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
               />
             </label>
             <label style={{ ...s.label, flex: 1 }}>
-              Closes at
+              關閉時間 (Closes at)
               <input
                 type="datetime-local"
                 value={depForm.closes_at}
@@ -1519,7 +1519,7 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
             </label>
           </div>
           <label style={s.label}>
-            Target N <span style={s.optional}>({bi("optional")})</span>
+            目標人數 (Target N) <span style={s.optional}>({bi("optional")})</span>
             <input
               type="number"
               min={1}
@@ -2303,23 +2303,23 @@ const mg: Record<string, React.CSSProperties> = {
 // ── Analytics section ─────────────────────────────────────────────────────────
 
 const ANALYSIS_METHODS = [
-  { value: "binomial_discrimination", label: "Binomial Discrimination" },
-  { value: "dprime_thurstonian", label: "d′ (Thurstonian)" },
-  { value: "descriptive_stats", label: "Descriptive Statistics" },
-  { value: "anova_oneway", label: "One-way ANOVA (Hedonic)" },
-  { value: "anova_mixed", label: "Mixed-model ANOVA (QDA)" },
-  { value: "cata_cochran", label: "CATA — Cochran's Q" },
-  { value: "correspondence_analysis", label: "CATA — Correspondence Analysis" },
-  { value: "jar_penalty", label: "JAR — Penalty Analysis" },
-  { value: "spider_plot", label: "Spider Plot (QDA)" },
-  { value: "pca", label: "PCA Biplot (QDA)" },
-  { value: "mfa", label: "MFA — Multi-block (QDA)" },
-  { value: "friedman_rank", label: "Friedman Rank Test" },
-  { value: "bradley_terry", label: "Bradley-Terry (Preference)" },
-  { value: "preference_mapping", label: "Preference Mapping (PREFMAP)" },
-  { value: "tds_dominance_curves", label: "TDS — Dominance Curves" },
-  { value: "ti_parameters", label: "TI — Parameters & Mean Curve" },
-  { value: "text_frequency", label: "Text — Word Frequency" },
+  { value: "binomial_discrimination", label: "二項式辨別 (Binomial Discrimination)" },
+  { value: "dprime_thurstonian", label: "d′ 瑟斯頓模型 (d′ Thurstonian)" },
+  { value: "descriptive_stats", label: "描述統計 (Descriptive Statistics)" },
+  { value: "anova_oneway", label: "單因子變異數分析 (One-way ANOVA, Hedonic)" },
+  { value: "anova_mixed", label: "混合模型變異數分析 (Mixed-model ANOVA, QDA)" },
+  { value: "cata_cochran", label: "CATA 科克倫Q (CATA — Cochran's Q)" },
+  { value: "correspondence_analysis", label: "CATA 對應分析 (Correspondence Analysis)" },
+  { value: "jar_penalty", label: "JAR 懲罰分析 (JAR — Penalty Analysis)" },
+  { value: "spider_plot", label: "蜘蛛網圖 (Spider Plot, QDA)" },
+  { value: "pca", label: "主成分分析雙標圖 (PCA Biplot, QDA)" },
+  { value: "mfa", label: "MFA 多區塊分析 (MFA — Multi-block, QDA)" },
+  { value: "friedman_rank", label: "弗里德曼排名檢定 (Friedman Rank Test)" },
+  { value: "bradley_terry", label: "布雷德利-特里模型 (Bradley-Terry, Preference)" },
+  { value: "preference_mapping", label: "偏好圖譜 (Preference Mapping, PREFMAP)" },
+  { value: "tds_dominance_curves", label: "TDS 主導性曲線 (TDS — Dominance Curves)" },
+  { value: "ti_parameters", label: "TI 參數與均值曲線 (TI — Parameters & Mean Curve)" },
+  { value: "text_frequency", label: "文字頻率 (Text — Word Frequency)" },
 ];
 
 function AnalyticsSection({
@@ -2502,16 +2502,16 @@ function AnalyticsSection({
                 }}
                 style={s.input}
               >
-                <option value="triangle">Triangle (chance 1/3)</option>
-                <option value="duo_trio">Duo-Trio (chance 1/2)</option>
-                <option value="tetrad">Tetrad (chance 1/3)</option>
-                <option value="two_afc">2-AFC (chance 1/2)</option>
-                <option value="three_afc">3-AFC (chance 1/3)</option>
+                <option value="triangle">三角測試 (Triangle, p=1/3)</option>
+                <option value="duo_trio">雙三角測試 (Duo-Trio, p=1/2)</option>
+                <option value="tetrad">四組測試 (Tetrad, p=1/3)</option>
+                <option value="two_afc">二選一 (2-AFC, p=1/2)</option>
+                <option value="three_afc">三選一 (3-AFC, p=1/3)</option>
               </select>
             </label>
           )}
           <label style={s.label}>
-            {bi("deployment_filter")} <span style={s.optional}>(filter to one deployment)</span>
+            {bi("deployment_filter")} <span style={s.optional}>(篩選單一部署 / filter to one deployment)</span>
             <select
               value={form.deploymentId}
               onChange={(e) => setForm((f) => ({ ...f, deploymentId: e.target.value }))}
@@ -2526,7 +2526,7 @@ function AnalyticsSection({
           <div style={{ display: "flex", gap: 12 }}>
             {DISC_METHODS.includes(form.method) && (
               <label style={{ ...s.label, flex: 1 }}>
-                {bi("chance_level")} <span style={s.optional}>(auto-filled from test type)</span>
+                {bi("chance_level")} <span style={s.optional}>(依測試類型自動填入 / auto-filled from test type)</span>
                 <input
                   type="number"
                   step="0.001"

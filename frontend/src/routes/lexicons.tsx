@@ -122,7 +122,7 @@ function LexiconsTab() {
             <div style={{ flex: 1 }}>
               <span style={{ fontWeight: 600 }}>{lex.name}</span>
               {lex.domain && <span style={{ ...s.badge, marginLeft: 8 }}>{lex.domain}</span>}
-              {lex.is_published && <span style={{ ...s.badge, ...s.publishedBadge, marginLeft: 6 }}>Published</span>}
+              {lex.is_published && <span style={{ ...s.badge, ...s.publishedBadge, marginLeft: 6 }}>已發布 (Published)</span>}
               <span style={{ ...s.muted, marginLeft: 10 }}>{lex.attribute_count} attrs</span>
             </div>
             <div style={{ display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
@@ -132,7 +132,7 @@ function LexiconsTab() {
                   disabled={publishMutation.isPending}
                   style={s.btnGhost}
                 >
-                  Publish
+                  發布 (Publish)
                 </button>
               )}
               <button

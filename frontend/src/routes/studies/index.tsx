@@ -508,10 +508,10 @@ function CloneStudyModal({ source, onClose }: { source: { id: string; code: stri
 // ── Compare Studies Modal ─────────────────────────────────────────────────────
 
 const METRICS = [
-  { value: "anova_means",       label: "ANOVA Means (hedonic / QDA)" },
-  { value: "anova_mixed_means", label: "Mixed-model ANOVA Means" },
-  { value: "descriptive_stats", label: "Raw Descriptive Means" },
-  { value: "completion_rate",   label: "Session Completion Rate" },
+  { value: "anova_means",       label: "單因子ANOVA均值 (ANOVA Means)" },
+  { value: "anova_mixed_means", label: "混合ANOVA均值 (Mixed-model ANOVA Means)" },
+  { value: "descriptive_stats", label: "描述統計均值 (Descriptive Means)" },
+  { value: "completion_rate",   label: "測評完成率 (Completion Rate)" },
 ];
 const COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6"];
 
@@ -555,7 +555,7 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
       <div style={cm.box}>
         <h3 style={{ margin: "0 0 16px", fontSize: 17, fontWeight: 700, color: "#262626" }}>{bi("compare_studies")}</h3>
 
-        <p style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", textTransform: "uppercase" as const, letterSpacing: ".05em", marginBottom: 6 }}>Select Studies (2–5)</p>
+        <p style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", textTransform: "uppercase" as const, letterSpacing: ".05em", marginBottom: 6 }}>選擇研究 (Select Studies) (2–5)</p>
         <div style={{ marginBottom: 14 }}>
           {studies.map((st) => {
             const active = selected.has(st.id);
@@ -570,14 +570,14 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
 
         <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
           <div style={{ flex: 2 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", display: "block", marginBottom: 4 }}>Metric</label>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", display: "block", marginBottom: 4 }}>指標 (Metric)</label>
             <select value={metric} onChange={(e) => { setMetric(e.target.value as typeof metric); setResult(null); }}
               style={{ width: "100%", padding: "6px 8px", borderRadius: 8, border: "1px solid #dbdbdb", fontSize: 13 }}>
               {METRICS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </div>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", display: "block", marginBottom: 4 }}>Question Code (optional)</label>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", display: "block", marginBottom: 4 }}>問題代碼（選填）(Question Code, optional)</label>
             <input value={qCode} onChange={(e) => setQCode(e.target.value)} placeholder="e.g. OVERALL"
               style={{ width: "100%", padding: "6px 8px", borderRadius: 8, border: "1px solid #dbdbdb", fontSize: 13 }} />
           </div>

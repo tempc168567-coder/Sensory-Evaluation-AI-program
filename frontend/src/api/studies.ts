@@ -18,12 +18,12 @@ export interface StudyCreate {
 }
 
 export const METHODS = [
-  { value: "discrimination", label: "Discrimination" },
-  { value: "descriptive", label: "Descriptive" },
-  { value: "consumer", label: "Consumer" },
-  { value: "tds", label: "TDS" },
-  { value: "ti", label: "TI" },
-  { value: "mixed", label: "Mixed" },
+  { value: "discrimination", label: "辨別測試 (Discrimination)" },
+  { value: "descriptive", label: "描述分析 (Descriptive)" },
+  { value: "consumer", label: "消費者測試 (Consumer)" },
+  { value: "tds", label: "TDS 時域主導性 (TDS)" },
+  { value: "ti", label: "TI 時域強度 (TI)" },
+  { value: "mixed", label: "混合 (Mixed)" },
 ] as const;
 
 export const studiesApi = {

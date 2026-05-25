@@ -3,10 +3,11 @@ import json
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, select, text
 from sqlalchemy.dialects.postgresql import ENUM as PG_ENUM, UUID as PG_UUID
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
 from api.core.db import tenant_session
@@ -113,18 +114,21 @@ async def create_study(
         created_at=now,
         updated_at=now,
     )
-    async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as session:
-        session.add(study)
-        await session.flush()  # ensure studies row exists before FK reference
-        sv = SVModel(
-            id=uuid4(),
-            study_id=study_id,
-            version_no=1,
-            status="draft",
-            created_by=auth.user_id,
-            created_at=now,
-        )
-        session.add(sv)
+    try:
+        async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as session:
+            session.add(study)
+            await session.flush()  # ensure studies row exists before FK reference
+            sv = SVModel(
+                id=uuid4(),
+                study_id=study_id,
+                version_no=1,
+                status="draft",
+                created_by=auth.user_id,
+                created_at=now,
+            )
+            session.add(sv)
+    except IntegrityError:
+        raise HTTPException(status_code=409, detail=f"代碼 '{payload.code}' 已存在 (Study code already exists)")
     return StudyPublic.model_validate(study, from_attributes=True)
 
 

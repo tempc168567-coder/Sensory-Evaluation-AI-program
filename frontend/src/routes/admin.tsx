@@ -137,8 +137,13 @@ function MemberRow({
           onChange={(e) => onRoleChange(e.target.value)}
           style={s.select}
         >
-          {["researcher", "panel_manager", "viewer", "admin"].map((r) => (
-            <option key={r} value={r}>{r}</option>
+          {[
+            { value: "researcher", label: bi("researcher") },
+            { value: "panel_manager", label: bi("panel_manager") },
+            { value: "viewer", label: bi("viewer") },
+            { value: "admin", label: bi("admin") },
+          ].map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
           ))}
         </select>
       </td>
@@ -203,8 +208,13 @@ function InvitationsTab() {
           style={s.input}
         />
         <select value={role} onChange={(e) => setRole(e.target.value)} style={s.select}>
-          {["researcher", "panel_manager", "viewer", "admin"].map((r) => (
-            <option key={r} value={r}>{r}</option>
+          {[
+            { value: "researcher", label: bi("researcher") },
+            { value: "panel_manager", label: bi("panel_manager") },
+            { value: "viewer", label: bi("viewer") },
+            { value: "admin", label: bi("admin") },
+          ].map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
           ))}
         </select>
         <button
