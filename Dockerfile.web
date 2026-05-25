@@ -26,10 +26,12 @@ RUN npm run build
 # ── nginx serving both SPAs ───────────────────────────────────────────────────
 FROM nginx:1.27-alpine
 
+ARG NGINX_CONF=prod.conf
+
 # Remove default config
 RUN rm /etc/nginx/conf.d/default.conf
 
-COPY nginx/prod.conf /etc/nginx/conf.d/default.conf
+COPY nginx/${NGINX_CONF} /etc/nginx/conf.d/default.conf
 
 # Researcher frontend → /usr/share/nginx/html/
 COPY --from=frontend-builder /app/dist /usr/share/nginx/html
