@@ -3,9 +3,8 @@
 #   docker compose -f docker-compose.prod.yml -f docker-compose.coolify.yml up
 #
 # What this changes vs prod:
-#   - web: uses HTTP-only nginx config (Coolify/Traefik handles TLS + redirect)
-#   - web: removes SSL cert volume mounts
-#   - web: removes port 443 binding
+#   - web: HTTP-only nginx (Coolify/Traefik handles TLS + redirect)
+#   - web: removes SSL cert mounts and external port bindings
 #   - certbot: disabled (Coolify handles Let's Encrypt)
 
 services:
@@ -15,10 +14,10 @@ services:
       dockerfile: Dockerfile.web
       args:
         NGINX_CONF: coolify.conf
-    ports:
+    ports: !override
       - "80"
-    volumes: []
+    volumes: !override []
 
   certbot:
-    entrypoint: ["sh", "-c", "echo 'certbot disabled — Coolify handles TLS' && sleep infinity"]
-    restart: "no"
+    profiles:
+      - production-only

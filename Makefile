@@ -29,6 +29,17 @@ prod-logs:
 prod-restart:
 	docker compose -f docker-compose.prod.yml restart api web
 
+# ── Laptop (Cloudflare Tunnel, no SSL certs needed) ───────────────────────────
+
+laptop:
+	docker compose -f docker-compose.prod.yml -f docker-compose.laptop.yml up -d --build
+
+laptop-down:
+	docker compose -f docker-compose.prod.yml -f docker-compose.laptop.yml down
+
+laptop-logs:
+	docker compose -f docker-compose.prod.yml -f docker-compose.laptop.yml logs -f
+
 # ── Database ──────────────────────────────────────────────────────────────────
 
 migrate:

@@ -118,8 +118,8 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ${SSL_CERT_DIR:?SSL_CERT_DIR is required for HTTPS}/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - ${SSL_CERT_DIR:?SSL_CERT_DIR is required for HTTPS}/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
+      - ${SSL_CERT_DIR:-/tmp/sensory-ssl}/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
+      - ${SSL_CERT_DIR:-/tmp/sensory-ssl}/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
       - certbot-webroot:/var/www/certbot:ro
     depends_on:
       api: { condition: service_healthy }

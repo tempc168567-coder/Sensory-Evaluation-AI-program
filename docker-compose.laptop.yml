@@ -1,0 +1,35 @@
+# Laptop deployment overlay — Cloudflare Tunnel handles HTTPS + public access.
+#
+# Usage:  make laptop
+# Stop:   make laptop-down
+#
+# Before first run:
+#   1. Create a free Cloudflare account and add your domain
+#   2. Zero Trust → Networks → Tunnels → Create tunnel → copy the token
+#   3. Configure tunnel route: yourdomain.com → http://web:80
+#   4. Set CLOUDFLARE_TUNNEL_TOKEN in your .env file
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        NGINX_CONF: coolify.conf
+    ports: !override
+      - "127.0.0.1:80:80"   # local access only; public access via cloudflared
+    volumes: !override []    # no SSL certs needed; coolify.conf has no TLS block
+
+  certbot:
+    profiles:
+      - production-only      # disabled; Cloudflare Tunnel handles TLS
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Add CLOUDFLARE_TUNNEL_TOKEN to your .env}
+    depends_on:
+      web:
+        condition: service_started
