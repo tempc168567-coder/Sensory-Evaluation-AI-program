@@ -249,8 +249,8 @@ async def clone_study(
                         "(id, study_version_id, order_no, type, code, prompt, prompt_localized, "
                         " config, attribute_id, per_sample, is_required, show_when, created_at) "
                         "VALUES (:id, :sv, :order_no, :type, :code, :prompt, "
-                        "        :prompt_loc::jsonb, :config::jsonb, :attr_id, "
-                        "        :per_sample, :is_required, :show_when::jsonb, :now)"
+                        "        CAST(:prompt_loc AS JSONB), CAST(:config AS JSONB), :attr_id, "
+                        "        :per_sample, :is_required, CAST(:show_when AS JSONB), :now)"
                     ),
                     {
                         "id": new_qid,
@@ -283,7 +283,7 @@ async def clone_study(
                         text(
                             "INSERT INTO question_options "
                             "(id, question_id, order_no, label, label_localized, value, attribute_id) "
-                            "VALUES (:id, :qid, :order_no, :label, :label_loc::jsonb, :value, :attr_id)"
+                            "VALUES (:id, :qid, :order_no, :label, CAST(:label_loc AS JSONB), :value, :attr_id)"
                         ),
                         {
                             "id": str(uuid4()),

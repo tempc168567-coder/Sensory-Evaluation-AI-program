@@ -98,8 +98,8 @@ async def _run_import_async(job_id: UUID) -> None:
                             text(
                                 "UPDATE panelists SET "
                                 "display_name = COALESCE(:dn, display_name), "
-                                "contact = contact || :contact::jsonb, "
-                                "demographics = demographics || :demo::jsonb, "
+                                "contact = contact || CAST(:contact AS JSONB), "
+                                "demographics = demographics || CAST(:demo AS JSONB), "
                                 "updated_at = :now "
                                 "WHERE id = :id"
                             ),
@@ -117,7 +117,7 @@ async def _run_import_async(job_id: UUID) -> None:
                                 "INSERT INTO panelists "
                                 "(id, organization_id, external_id, display_name, "
                                 " contact, demographics, is_active, created_at, updated_at) "
-                                "VALUES (:id, :org, :ext, :dn, :contact::jsonb, :demo::jsonb, TRUE, :now, :now)"
+                                "VALUES (:id, :org, :ext, :dn, CAST(:contact AS JSONB), CAST(:demo AS JSONB), TRUE, :now, :now)"
                             ),
                             {
                                 "id": str(uuid4()),
@@ -140,7 +140,7 @@ async def _run_import_async(job_id: UUID) -> None:
                 text(
                     "UPDATE panelist_import_jobs SET "
                     "status='completed', total_rows=:total, imported_rows=:imp, "
-                    "failed_rows=:fail, errors=:errs::jsonb, completed_at=:now "
+                    "failed_rows=:fail, errors=CAST(:errs AS JSONB), completed_at=:now "
                     "WHERE id=:id"
                 ),
                 {
@@ -159,7 +159,7 @@ async def _run_import_async(job_id: UUID) -> None:
             await db.execute(
                 text(
                     "UPDATE panelist_import_jobs SET status='failed', "
-                    "errors=:e::jsonb WHERE id=:id"
+                    "errors=CAST(:e AS JSONB) WHERE id=:id"
                 ),
                 {"e": json.dumps([{"row": 0, "field": None, "message": str(exc)}]), "id": str(job_id)},
             )

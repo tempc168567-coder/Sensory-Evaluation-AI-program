@@ -102,7 +102,7 @@ async def _compute_and_upsert(db, deployment_id: str, question_code: str, log) -
                      n_samples, n_reps, panelist_f, panelist_p, can_discriminate,
                      agreement_r, retest_r, computed_at)
                 VALUES
-                    (:dep_id, :pan_id::uuid, :qc, :label,
+                    (:dep_id, CAST(:pan_id AS uuid), :qc, :label,
                      :n_samples, :n_reps, :f, :p, :disc,
                      :agr, :ret, :now)
                 ON CONFLICT (deployment_id, panelist_id, question_code)

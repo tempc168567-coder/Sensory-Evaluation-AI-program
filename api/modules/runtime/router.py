@@ -364,7 +364,7 @@ async def upload_timeseries(
                 text(
                     "INSERT INTO timeseries_points "
                     "(response_value_id, t_ms, attribute_id, event, intensity) "
-                    "VALUES (:rv_id, :t_ms, :attr_id, :event::tds_event, :intensity)"
+                    "VALUES (:rv_id, :t_ms, :attr_id, CAST(:event AS tds_event), :intensity)"
                 ),
                 [
                     {

@@ -436,7 +436,7 @@ async def list_audit_log(
                 JOIN organization_members om ON om.user_id = al.actor_id
                 WHERE om.organization_id = :org_id
                   AND (:entity_type IS NULL OR al.entity_type = :entity_type)
-                  AND (:actor_id IS NULL OR al.actor_id = :actor_id::uuid)
+                  AND (:actor_id IS NULL OR al.actor_id = CAST(:actor_id AS uuid))
                 ORDER BY al.at DESC
                 LIMIT :limit OFFSET :offset
             """),

@@ -272,13 +272,13 @@ async def auto_assign_panelists(
             pan_rows = await db.execute(
                 text(
                     "SELECT id FROM panelists "
-                    "WHERE id = ANY(:ids::uuid[]) AND organization_id = :org"
+                    "WHERE id = ANY(CAST(:ids AS uuid[])) AND organization_id = :org AND deleted_at IS NULL"
                 ),
                 {"ids": payload.panelist_ids, "org": str(auth.org_id)},
             )
         else:
             pan_rows = await db.execute(
-                text("SELECT id FROM panelists WHERE organization_id = :org ORDER BY created_at"),
+                text("SELECT id FROM panelists WHERE organization_id = :org AND deleted_at IS NULL ORDER BY created_at"),
                 {"org": str(auth.org_id)},
             )
         panelists = [str(r["id"]) for r in pan_rows.mappings()]
@@ -290,9 +290,16 @@ async def auto_assign_panelists(
                 "message": "No panelists found in this organisation.",
             }])
 
-        # Build busy map: panelist_id → set of slot_times already committed
+        # Build busy map: panelist_id → set of slot_times already committed (scoped to org)
         existing = await db.execute(
-            text("SELECT panelist_id, slot_time FROM schedule_slots WHERE panelist_id IS NOT NULL")
+            text(
+                "SELECT ss.panelist_id, ss.slot_time FROM schedule_slots ss "
+                "JOIN deployments d ON d.id = ss.deployment_id "
+                "JOIN study_versions sv ON sv.id = d.study_version_id "
+                "JOIN studies s ON s.id = sv.study_id "
+                "WHERE ss.panelist_id IS NOT NULL AND s.organization_id = :org"
+            ),
+            {"org": str(auth.org_id)},
         )
         busy: dict[str, set] = {}
         for r in existing.mappings():

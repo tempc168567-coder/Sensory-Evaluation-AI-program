@@ -153,7 +153,7 @@ async def bulk_tag_panelists(
                 "    SELECT unnest(array_cat(tags, :add_tags)) AS t"
                 "  ) sub WHERE t != ALL(:remove_tags)"
                 ") "
-                "WHERE id = ANY(:ids::uuid[]) AND organization_id = :org AND deleted_at IS NULL "
+                "WHERE id = ANY(CAST(:ids AS uuid[])) AND organization_id = :org AND deleted_at IS NULL "
                 "RETURNING id"
             ),
             {
@@ -239,10 +239,10 @@ async def update_panelist(
             sets.append("is_active = :active")
             params["active"] = payload.is_active
         if contact_patch:
-            sets.append("contact = contact || :contact::jsonb")
+            sets.append("contact = contact || CAST(:contact AS JSONB)")
             params["contact"] = json.dumps(contact_patch)
         if payload.demographics is not None:
-            sets.append("demographics = demographics || :demo::jsonb")
+            sets.append("demographics = demographics || CAST(:demo AS JSONB)")
             params["demo"] = json.dumps(payload.demographics)
 
         row = await db.execute(

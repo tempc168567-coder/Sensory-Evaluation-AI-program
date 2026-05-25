@@ -106,7 +106,7 @@ async def create_notification(
                 "(id, user_id, panelist_id, channel, subject, body, "
                 " related_type, related_id, scheduled_for, sent_at, delivery_meta) "
                 "VALUES (:id, :uid, :pid, :ch, :sub, :body, "
-                "        :rtype, :rid, :now, :sent_at, :meta::jsonb)"
+                "        :rtype, :rid, :now, :sent_at, CAST(:meta AS JSONB))"
             ),
             {
                 "id": str(notif_id),

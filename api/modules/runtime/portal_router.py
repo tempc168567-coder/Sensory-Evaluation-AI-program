@@ -158,7 +158,7 @@ async def update_portal(
         if payload.phone is not None:
             contact_patch["phone"] = payload.phone
         if contact_patch:
-            sets.append("contact = contact || :contact::jsonb")
+            sets.append("contact = contact || CAST(:contact AS JSONB)")
             params["contact"] = json.dumps(contact_patch)
 
         await db.execute(
