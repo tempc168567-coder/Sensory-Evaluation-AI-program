@@ -148,11 +148,11 @@ async def bulk_tag_panelists(
     async with system_session() as db:
         result = await db.execute(
             text(
-                "UPDATE panelists SET tags = ("
+                "UPDATE panelists SET tags = COALESCE(("
                 "  SELECT array_agg(DISTINCT t) FROM ("
                 "    SELECT unnest(array_cat(tags, :add_tags)) AS t"
                 "  ) sub WHERE t != ALL(:remove_tags)"
-                ") "
+                "), ARRAY[]::text[]) "
                 "WHERE id = ANY(CAST(:ids AS uuid[])) AND organization_id = :org AND deleted_at IS NULL "
                 "RETURNING id"
             ),

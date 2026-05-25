@@ -330,8 +330,8 @@ async def upload_timeseries(
         await db.execute(
             text(
                 "INSERT INTO responses "
-                "(id, session_id, question_id, serving_id, duration_ms, responded_at, created_at) "
-                "VALUES (:id, :sid, :qid, :srv, :dur, :at, :now)"
+                "(id, session_id, question_id, serving_id, duration_ms, responded_at) "
+                "VALUES (:id, :sid, :qid, :srv, :dur, :at)"
             ),
             {
                 "id": str(response_id),
@@ -340,7 +340,6 @@ async def upload_timeseries(
                 "srv": str(payload.serving_id) if payload.serving_id else None,
                 "dur": payload.duration_ms,
                 "at": now,
-                "now": now,
             },
         )
 
@@ -353,10 +352,10 @@ async def upload_timeseries(
         await db.execute(
             text(
                 "INSERT INTO response_values "
-                "(id, response_id, attribute_id, value_type, json_value, created_at) "
-                "VALUES (:id, :rid, NULL, 'json', CAST(:json AS JSONB), :now)"
+                "(id, response_id, attribute_id, value_type, json_value) "
+                "VALUES (:id, :rid, NULL, 'json', CAST(:json AS JSONB))"
             ),
-            {"id": str(rv_id), "rid": str(response_id), "json": summary, "now": now},
+            {"id": str(rv_id), "rid": str(response_id), "json": summary},
         )
 
         if payload.points:
