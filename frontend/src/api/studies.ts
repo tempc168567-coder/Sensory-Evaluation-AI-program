@@ -8,6 +8,8 @@ export interface Study {
   description: string | null;
   owner_id: string;
   created_at: string;
+  has_active_deployment?: boolean;
+  version_status?: string | null;
 }
 
 export interface StudyCreate {

@@ -43,7 +43,6 @@ const METHOD_COLOR: Record<string, string> = {
 
 function StudiesPage() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [cloneSource, setCloneSource] = useState<{ id: string; code: string; title: string } | null>(null);
@@ -152,7 +151,6 @@ function StudiesPage() {
                   <StudyCard
                     key={study.id}
                     study={study}
-                    onOpen={() => navigate({ to: "/studies/$studyId", params: { studyId: study.id } })}
                     onClone={() => setCloneSource({ id: study.id, code: study.code, title: study.title })}
                     onDelete={() => {
                       if (!confirm(`Delete "${study.title}" (${study.code})? This cannot be undone.`)) return;
@@ -181,10 +179,9 @@ function StudiesPage() {
 // ── Study Card ────────────────────────────────────────────────────────────────
 
 function StudyCard({
-  study, onOpen, onClone, onDelete, isPendingDelete,
+  study, onClone, onDelete, isPendingDelete,
 }: {
   study: Study;
-  onOpen: () => void;
   onClone: () => void;
   onDelete: () => void;
   isPendingDelete: boolean;
@@ -208,8 +205,12 @@ function StudyCard({
       {/* Accent bar */}
       <div style={{ height: 4, background: accent, borderRadius: "10px 10px 0 0" }} />
 
-      {/* Card body */}
-      <div style={s.cardBody} onClick={onOpen}>
+      {/* Card body — real anchor for a11y + right-click / cmd-click */}
+      <Link
+        to="/studies/$studyId"
+        params={{ studyId: study.id }}
+        style={{ ...s.cardBody, display: "block", textDecoration: "none", color: "inherit" }}
+      >
         {/* Top row: code + live badge */}
         <div style={s.cardTop}>
           <code style={s.studyCode}>{study.code}</code>
@@ -243,7 +244,7 @@ function StudyCard({
             {new Date(study.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
           </span>
         </div>
-      </div>
+      </Link>
 
       {/* Action row */}
       <div style={s.cardActions}>
@@ -260,9 +261,13 @@ function StudyCard({
         >
           {bi("delete")}
         </button>
-        <button onClick={onOpen} style={{ ...s.actionBtn, marginLeft: "auto", color }}>
+        <Link
+          to="/studies/$studyId"
+          params={{ studyId: study.id }}
+          style={{ ...s.actionBtn, marginLeft: "auto", color, textDecoration: "none" }}
+        >
           {bi("view_all").replace("→", "")} →
-        </button>
+        </Link>
       </div>
     </div>
   );
