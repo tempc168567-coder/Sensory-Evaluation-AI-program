@@ -19,7 +19,6 @@ export const studiesIndexRoute = createRoute({
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const IG = "linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)";
-const IG_STOPS = ["#f09433", "#e6683c", "#dc2743", "#cc2366", "#bc1888"];
 
 const METHOD_ACCENT: Record<string, string> = {
   discrimination: "linear-gradient(90deg, #7c3aed, #bc1888)",

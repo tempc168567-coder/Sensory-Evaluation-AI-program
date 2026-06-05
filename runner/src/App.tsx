@@ -232,7 +232,7 @@ export default function App() {
     for (const entry of entries) {
       try {
         if (entry.type === "response") {
-          await submitResponse(entry.sessionId, entry.sessionToken, entry.payload as Parameters<typeof submitResponse>[2]);
+          await submitResponse(entry.sessionId, entry.sessionToken, entry.payload as unknown as Parameters<typeof submitResponse>[2]);
         } else {
           await uploadTimeseries(entry.sessionId, entry.sessionToken, entry.payload as Parameters<typeof uploadTimeseries>[2]);
         }
@@ -365,7 +365,7 @@ export default function App() {
       await submitResponse(session.sessionId, session.sessionToken, data);
     } catch (err: unknown) {
       if (err instanceof TypeError) {
-        await pushOutbox({ type: "response", sessionId: session.sessionId, sessionToken: session.sessionToken, payload: data as Record<string, unknown>, createdAt: Date.now(), attempts: 0 });
+        await pushOutbox({ type: "response", sessionId: session.sessionId, sessionToken: session.sessionToken, payload: data as unknown as Record<string, unknown>, createdAt: Date.now(), attempts: 0 });
         setOutboxCount((c) => c + 1);
         // Register SW background sync so the entry is retried even if tab closes
         navigator.serviceWorker?.ready.then((r) => (r as ServiceWorkerRegistration & { sync?: { register(tag: string): Promise<void> } }).sync?.register("outbox-sync")).catch(() => {});
