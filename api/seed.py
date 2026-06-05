@@ -25,8 +25,10 @@ from api.core.security import hash_password
 # Fixed IDs — predictable across restarts
 _PRODUCT_A  = UUID("aaaaaaaa-0000-0000-0000-000000000001")
 _PRODUCT_B  = UUID("aaaaaaaa-0000-0000-0000-000000000002")
+_PRODUCT_C  = UUID("aaaaaaaa-0000-0000-0000-000000000003")
 _SAMPLE_A   = UUID("bbbbbbbb-0000-0000-0000-000000000001")
 _SAMPLE_B   = UUID("bbbbbbbb-0000-0000-0000-000000000002")
+_SAMPLE_C   = UUID("bbbbbbbb-0000-0000-0000-000000000003")
 _PANELIST_1 = UUID("cccccccc-0000-0000-0000-000000000001")
 _PANELIST_2 = UUID("cccccccc-0000-0000-0000-000000000002")
 
@@ -85,7 +87,7 @@ async def seed() -> None:
 
         # ── 2. Products ────────────────────────────────────────────────────
 
-        for pid, name in [(_PRODUCT_A, "Product A"), (_PRODUCT_B, "Product B")]:
+        for pid, name in [(_PRODUCT_A, "Product A"), (_PRODUCT_B, "Product B"), (_PRODUCT_C, "Product C")]:
             exists = (await session.execute(text("SELECT 1 FROM products WHERE id = :id"), {"id": str(pid)})).first()
             if not exists:
                 await session.execute(
@@ -96,7 +98,7 @@ async def seed() -> None:
 
         # ── 3. Samples ─────────────────────────────────────────────────────
 
-        for sid, pid, lot in [(_SAMPLE_A, _PRODUCT_A, "LOT-A"), (_SAMPLE_B, _PRODUCT_B, "LOT-B")]:
+        for sid, pid, lot in [(_SAMPLE_A, _PRODUCT_A, "LOT-A"), (_SAMPLE_B, _PRODUCT_B, "LOT-B"), (_SAMPLE_C, _PRODUCT_C, "LOT-C")]:
             exists = (await session.execute(text("SELECT 1 FROM samples WHERE id = :id"), {"id": str(sid)})).first()
             if not exists:
                 await session.execute(
@@ -123,14 +125,17 @@ async def seed() -> None:
         "seed_complete",
         product_a=str(_PRODUCT_A),
         product_b=str(_PRODUCT_B),
+        product_c=str(_PRODUCT_C),
         sample_a=str(_SAMPLE_A),
         sample_b=str(_SAMPLE_B),
+        sample_c=str(_SAMPLE_C),
         panelist_1=str(_PANELIST_1),
         panelist_2=str(_PANELIST_2),
     )
     print("\n── Test Fixture IDs ─────────────────────────────────────")
     print(f"  Sample A  (Product A / LOT-A) : {_SAMPLE_A}")
     print(f"  Sample B  (Product B / LOT-B) : {_SAMPLE_B}")
+    print(f"  Sample C  (Product C / LOT-C) : {_SAMPLE_C}")
     print(f"  Panelist 1 (P001)             : {_PANELIST_1}")
     print(f"  Panelist 2 (P002)             : {_PANELIST_2}")
     print("─────────────────────────────────────────────────────────\n")

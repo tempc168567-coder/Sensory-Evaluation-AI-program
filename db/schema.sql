@@ -21,7 +21,7 @@ CREATE TYPE question_type      AS ENUM (
   'rank','tds','ti','free_text','demographic',
   'triangle','duo_trio','tetrad','paired_comparison','two_afc','three_afc'
 );
-CREATE TYPE design_type        AS ENUM ('williams','balanced_incomplete_block','complete_block','random','custom');
+CREATE TYPE design_type        AS ENUM ('williams','balanced_incomplete_block','complete_block','random','custom','triangle','duo_trio','tetrad','paired_comparison','two_afc','three_afc');
 CREATE TYPE session_status     AS ENUM ('not_started','in_progress','completed','abandoned','invalidated');
 CREATE TYPE value_type         AS ENUM ('numeric','integer','text','boolean','json','timeseries_ref');
 CREATE TYPE panel_type         AS ENUM ('descriptive','consumer','expert','screening_pool');
