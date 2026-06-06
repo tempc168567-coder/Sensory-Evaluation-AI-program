@@ -122,7 +122,7 @@ async def seed_db():
                     INSERT INTO panelists
                       (id, organization_id, external_id, display_name, contact,
                        is_active, created_at, updated_at)
-                    VALUES (:id, :org, :ext, :display, :contact::jsonb,
+                    VALUES (:id, :org, :ext, :display, CAST(:contact AS jsonb),
                             true, :now, :now)
                     ON CONFLICT (id) DO NOTHING
                 """), {
@@ -210,12 +210,13 @@ async def build_triangle_deployment(client, auth, ids):
 
     base = f"/api/v1/studies/{study_id}/versions/{version_no}"
 
-    # Question
+    # Question (config.sample_pair filled after design matrix is created)
     r = await client.post(f"{base}/questions", json={
         "order_no": 1, "type": "triangle", "prompt": "Which sample is odd?",
         "config": {}, "per_sample": False, "is_required": True,
     }, headers=auth)
     assert r.status_code == 201, r.text
+    question_id = r.json()["id"]
 
     # Samples
     for sid, code in [(str(ids["sample_a"]), "SA"), (str(ids["sample_b"]), "SB")]:
@@ -224,12 +225,18 @@ async def build_triangle_deployment(client, auth, ids):
         }, headers=auth)
         assert r.status_code == 201, r.text
 
-    # Design matrix
+    # Design matrix — generates sample_pair in its parameters
     r = await client.post(f"{base}/design-matrices", json={
-        "design_type": "triangle", "parameters": {"replicates": 1},
-        "n_panelists": 6,
+        "design_type": "triangle", "n_panelists": 6,
     }, headers=auth)
     assert r.status_code == 201, r.text
+    sample_pair = r.json().get("parameters", {}).get("sample_pair", [])
+
+    # Patch question with sample_pair so lock validation passes
+    r = await client.patch(f"{base}/questions/{question_id}", json={
+        "config": {"sample_pair": sample_pair},
+    }, headers=auth)
+    assert r.status_code == 200, r.text
 
     # Lock
     r = await client.post(f"{base}/lock", headers=auth)

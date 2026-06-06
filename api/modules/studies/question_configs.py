@@ -213,7 +213,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
             "sample_pair": {
                 "type": "array",
                 "minItems": 2,
-                "maxItems": 3,
+                "maxItems": 2,
                 "uniqueItems": True,
                 "items": {"type": "string", "minLength": 1},
             },
