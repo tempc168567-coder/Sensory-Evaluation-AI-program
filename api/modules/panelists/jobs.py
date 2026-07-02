@@ -16,6 +16,25 @@ IMPORT_DIR = Path(os.environ.get("IMPORT_DIR", "/tmp/sensory-imports"))
 
 _KNOWN_COLUMNS = {"external_id", "display_name", "email", "phone"}
 
+# Excel on Traditional Chinese Windows exports "CSV" as Big5/ANSI by default,
+# not UTF-8, so decode with a fallback rather than failing the whole job.
+_CSV_ENCODINGS = ("utf-8-sig", "cp950")
+
+
+def _read_csv_rows(file_path: Path) -> list[dict]:
+    last_error: UnicodeDecodeError | None = None
+    for encoding in _CSV_ENCODINGS:
+        try:
+            with open(file_path, encoding=encoding, newline="") as f:
+                reader = csv.DictReader(f)
+                if not reader.fieldnames or "external_id" not in reader.fieldnames:
+                    raise ValueError("CSV must have an 'external_id' column header")
+                return list(reader)
+        except UnicodeDecodeError as exc:
+            last_error = exc
+            continue
+    raise ValueError(f"Could not decode CSV as UTF-8 or Big5: {last_error}")
+
 
 def run_import(job_id: str) -> None:
     configure_logging()
@@ -47,11 +66,7 @@ async def _run_import_async(job_id: UUID) -> None:
             if not file_path or not file_path.exists():
                 raise FileNotFoundError("CSV upload file not found")
 
-            with open(file_path, encoding="utf-8-sig", newline="") as f:
-                reader = csv.DictReader(f)
-                if not reader.fieldnames or "external_id" not in reader.fieldnames:
-                    raise ValueError("CSV must have an 'external_id' column header")
-                csv_rows = list(reader)
+            csv_rows = _read_csv_rows(file_path)
 
             org_id = str(job["organization_id"])
             total = len(csv_rows)
