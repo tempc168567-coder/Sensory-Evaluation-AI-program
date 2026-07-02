@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 class DeploymentInfoResponse(BaseModel):
@@ -23,10 +23,20 @@ class AnonymousPanelistResponse(BaseModel):
 
 
 class SessionStartRequest(BaseModel):
-    panelist_id: UUID
+    # Named panelists identify themselves by their known external_id (e.g.
+    # employee number). Anonymous panelists (created via /run/anonymous-panelist)
+    # already know their generated UUID and pass it as panelist_id instead.
+    panelist_id: UUID | None = None
+    external_id: str | None = None
     consent_version: str | None = None
     locale: str = "en"
     client_info: dict[str, Any] = {}
+
+    @model_validator(mode="after")
+    def _require_one_identifier(self):
+        if not self.panelist_id and not self.external_id:
+            raise ValueError("Either panelist_id or external_id is required")
+        return self
 
 
 class ServingPublic(BaseModel):

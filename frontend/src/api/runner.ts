@@ -50,12 +50,12 @@ async function runFetch<T>(
 
 export function startSession(
   deploymentToken: string,
-  panelistId: string,
+  externalId: string,
 ): Promise<SessionStartResponse> {
   return runFetch<SessionStartResponse>(
     "/run/sessions",
     { "X-Deployment-Token": deploymentToken },
-    { method: "POST", body: JSON.stringify({ panelist_id: panelistId }) },
+    { method: "POST", body: JSON.stringify({ external_id: externalId }) },
   );
 }
 

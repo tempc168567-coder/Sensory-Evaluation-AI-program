@@ -59,11 +59,10 @@ class TestFullSessionFlow:
     async def test_start_submit_complete(self, client, auth, ids):
         dep = await build_triangle_deployment(client, auth, ids)
         token = dep["access_token"]
-        panelist_id = str(ids["panelist_1"])
 
         # Start session
         r = await client.post("/api/v1/run/sessions", json={
-            "panelist_id": panelist_id,
+            "external_id": "TP001",
             "locale": "en",
         }, headers={"X-Deployment-Token": token})
         assert r.status_code == 201, r.text
@@ -104,10 +103,9 @@ class TestFullSessionFlow:
     async def test_cannot_reuse_session_token_after_complete(self, client, auth, ids):
         dep = await build_triangle_deployment(client, auth, ids)
         token = dep["access_token"]
-        panelist_id = str(ids["panelist_1"])
 
         r = await client.post("/api/v1/run/sessions", json={
-            "panelist_id": panelist_id, "locale": "en",
+            "external_id": "TP001", "locale": "en",
         }, headers={"X-Deployment-Token": token})
         session_id = r.json()["session_id"]
         session_token = r.json()["session_token"]

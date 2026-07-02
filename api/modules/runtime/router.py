@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 
 from api.core.config import get_settings
 from api.core.db import panelist_session
-from api.core.errors import Forbidden
+from api.core.errors import Forbidden, NotFound
 
 from .schemas import (
     AnonymousPanelistCreate,
@@ -178,14 +178,36 @@ async def start_session(
 
     org_id = dep_info["organization_id"]
 
+    if payload.panelist_id is not None:
+        # Anonymous panelists already know their generated UUID.
+        panelist_id = payload.panelist_id
+    else:
+        # Named panelists identify themselves by their known external_id (e.g.
+        # employee number), not the internal UUID — resolve it before opening
+        # the panelist-scoped RLS session, which needs a real panelist_id up front.
+        async with system_session() as session:
+            pan_row = await session.execute(
+                text(
+                    "SELECT id FROM panelists "
+                    "WHERE external_id = :ext AND organization_id = :org AND deleted_at IS NULL"
+                ),
+                {"ext": payload.external_id.strip(), "org": str(org_id)},
+            )
+            panelist = pan_row.mappings().first()
+
+        if not panelist:
+            raise NotFound("Panelist", payload.external_id)
+
+        panelist_id = panelist["id"]
+
     async with panelist_session(
-        session_id=payload.panelist_id,  # placeholder — real session_id assigned in service
-        panelist_id=payload.panelist_id,
+        session_id=panelist_id,  # placeholder — real session_id assigned in service
+        panelist_id=panelist_id,
         deployment_id=dep_info["id"],
         org_id=org_id,
     ) as db:
         svc = RuntimeService(db, redis)
-        result = await svc.start_session(x_deployment_token, payload, ua, ip)
+        result = await svc.start_session(x_deployment_token, panelist_id, payload, ua, ip)
 
     await redis.aclose()
     return SessionStartResponse(**result)

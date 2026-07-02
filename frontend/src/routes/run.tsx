@@ -41,7 +41,7 @@ function RunnerPage() {
 
   const [phase, setPhase] = useState<Phase>("start");
   const [session, setSession] = useState<ActiveSession | null>(null);
-  const [panelistId, setPanelistId] = useState("");
+  const [evaluatorId, setEvaluatorId] = useState("");
   const [selected, setSelected] = useState<Serving | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +61,7 @@ function RunnerPage() {
     setError(null);
     setLoading(true);
     try {
-      const res: SessionStartResponse = await startSession(token, panelistId.trim());
+      const res: SessionStartResponse = await startSession(token, evaluatorId.trim());
       setSession({
         sessionId: String(res.session_id),
         sessionToken: res.session_token,
@@ -113,9 +113,9 @@ function RunnerPage() {
             <label style={s.label}>
               {bi("panelist_id")}
               <input
-                value={panelistId}
-                onChange={(e) => setPanelistId(e.target.value)}
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                value={evaluatorId}
+                onChange={(e) => setEvaluatorId(e.target.value)}
+                placeholder="e.g. F000158"
                 required
                 autoFocus
                 style={{ ...s.input, fontFamily: "monospace", fontSize: "0.85rem" }}

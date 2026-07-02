@@ -31,6 +31,7 @@ class RuntimeService:
     async def start_session(
         self,
         deployment_token: str,
+        panelist_id: UUID,
         payload: SessionStartRequest,
         user_agent: str | None,
         ip: str | None,
@@ -55,18 +56,18 @@ class RuntimeService:
         # 2. Validate panelist exists
         pan_row = await self.db.execute(
             text("SELECT id, organization_id FROM panelists WHERE id = :pid AND deleted_at IS NULL"),
-            {"pid": str(payload.panelist_id)},
+            {"pid": str(panelist_id)},
         )
         panelist = pan_row.mappings().first()
         if not panelist:
-            raise NotFound("Panelist", str(payload.panelist_id))
+            raise NotFound("Panelist", str(panelist_id))
 
         org_id = panelist["organization_id"]
 
         # 3. Find session_plan slot from design_matrix (if exists)
         session_plan_id = await self._get_or_create_session_plan(
             deployment_id=deployment_id,
-            panelist_id=payload.panelist_id,
+            panelist_id=panelist_id,
         )
 
         # 4. Create session row
@@ -74,7 +75,7 @@ class RuntimeService:
         session = Session(
             id=uuid4(),
             deployment_id=deployment_id,
-            panelist_id=payload.panelist_id,
+            panelist_id=panelist_id,
             session_plan_id=session_plan_id,
             status="in_progress",
             started_at=datetime.now(timezone.utc),
@@ -92,7 +93,7 @@ class RuntimeService:
         await self.redis.setex(
             f"{_SESSION_TOKEN_PREFIX}{token}",
             ttl,
-            f"{session.id}:{payload.panelist_id}:{deployment_id}:{org_id}",
+            f"{session.id}:{panelist_id}:{deployment_id}:{org_id}",
         )
         expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
 
