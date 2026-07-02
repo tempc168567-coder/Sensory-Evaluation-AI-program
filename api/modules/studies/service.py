@@ -443,12 +443,21 @@ class DeploymentService:
         )
         return await self.dep_repo.create(dep)
 
-    async def open(self, deployment_id: UUID) -> Deployment:
+    async def open(self, deployment_id: UUID, closes_at: datetime | None = None) -> Deployment:
         dep = await self.dep_repo.get(deployment_id)
         if not dep:
             raise NotFound("Deployment", str(deployment_id))
-        if dep.status != "scheduled":
+        if dep.status not in ("scheduled", "closed"):
             raise Conflict(f"Deployment is {dep.status}, cannot open")
+
+        now = datetime.now(timezone.utc)
+        if closes_at is not None:
+            if closes_at <= now:
+                raise Conflict("closes_at must be in the future")
+            dep.closes_at = closes_at
+        elif dep.closes_at <= now:
+            raise Conflict("Deployment's closing time has already passed — provide a new closes_at to reopen it")
+
         dep.status = "open"
         return dep
 

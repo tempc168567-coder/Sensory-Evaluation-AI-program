@@ -162,8 +162,11 @@ export const deploymentsApi = {
     }),
   get: (deploymentId: string) =>
     apiFetch<DeploymentPublic>(`/deployments/${deploymentId}`),
-  open: (deploymentId: string) =>
-    apiFetch<DeploymentPublic>(`/deployments/${deploymentId}/open`, { method: "POST" }),
+  open: (deploymentId: string, closesAt?: string) =>
+    apiFetch<DeploymentPublic>(`/deployments/${deploymentId}/open`, {
+      method: "POST",
+      body: closesAt ? JSON.stringify({ closes_at: closesAt }) : undefined,
+    }),
   close: (deploymentId: string) =>
     apiFetch<DeploymentPublic>(`/deployments/${deploymentId}/close`, { method: "POST" }),
   stats: (deploymentId: string) =>

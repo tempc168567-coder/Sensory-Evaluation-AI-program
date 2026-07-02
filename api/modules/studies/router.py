@@ -18,6 +18,7 @@ from .models import StudyVersion as SVModel
 from .schemas import (
     DeploymentCreate,
     DeploymentPublic,
+    DeploymentReopen,
     DesignMatrixCreate,
     DesignMatrixPublic,
     QuestionCreate,
@@ -619,11 +620,12 @@ async def get_deployment(
 @router.post("/deployments/{deployment_id}/open", response_model=DeploymentPublic)
 async def open_deployment(
     deployment_id: UUID,
+    payload: DeploymentReopen | None = None,
     auth: AuthContext = Depends(require_role("researcher", "panel_manager")),
 ) -> DeploymentPublic:
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as session:
         svc = DeploymentService(session)
-        dep = await svc.open(deployment_id)
+        dep = await svc.open(deployment_id, closes_at=payload.closes_at if payload else None)
         return DeploymentPublic.model_validate(dep, from_attributes=True)
 
 

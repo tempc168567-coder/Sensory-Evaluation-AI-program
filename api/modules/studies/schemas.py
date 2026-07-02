@@ -216,6 +216,10 @@ class DeploymentCreate(BaseModel):
     }
 
 
+class DeploymentReopen(BaseModel):
+    closes_at: datetime | None = None
+
+
 class DeploymentPublic(BaseModel):
     id: UUID
     study_version_id: UUID

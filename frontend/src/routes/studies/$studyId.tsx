@@ -1529,9 +1529,17 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
     onError: (err: Error) => setCreateError(err.message),
   });
 
+  const [reopenError, setReopenError] = useState<string | null>(null);
+  const [showReopen, setShowReopen] = useState(false);
+
   const openMutation = useMutation({
-    mutationFn: () => deploymentsApi.open(deployment!.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: depsKey }),
+    mutationFn: (closesAt?: string) => deploymentsApi.open(deployment!.id, closesAt),
+    onSuccess: () => {
+      setShowReopen(false);
+      setReopenError(null);
+      qc.invalidateQueries({ queryKey: depsKey });
+    },
+    onError: (err: Error) => setReopenError(err.message),
   });
 
   const closeMutation = useMutation({
@@ -1542,6 +1550,7 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
   const now = new Date();
   const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const toLocal = (d: Date) => d.toISOString().slice(0, 16);
+  const [newClosesAt, setNewClosesAt] = useState(toLocal(nextWeek));
 
   const [depForm, setDepForm] = useState({
     name: "Deployment 1",
@@ -1691,9 +1700,9 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
             </div>
           )}
 
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" as const }}>
             {deployment.status === "scheduled" && (
-              <button onClick={() => openMutation.mutate()} disabled={openMutation.isPending} style={s.btnPrimary}>
+              <button onClick={() => openMutation.mutate(undefined)} disabled={openMutation.isPending} style={s.btnPrimary}>
                 {openMutation.isPending ? bi("opening") : bi("open_deployment")}
               </button>
             )}
@@ -1702,10 +1711,38 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
                 {closeMutation.isPending ? bi("closing") : bi("close_deployment_btn")}
               </button>
             )}
-            {deployment.status === "closed" && (
-              <span style={s.muted}>{bi("deployment_closed")}</span>
+            {deployment.status === "closed" && !showReopen && (
+              <>
+                <span style={s.muted}>{bi("deployment_closed")}</span>
+                <button onClick={() => { setShowReopen(true); setReopenError(null); }} style={s.btnPrimary}>
+                  {bi("reopen_deployment")}
+                </button>
+              </>
             )}
           </div>
+
+          {deployment.status === "closed" && showReopen && (
+            <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginTop: 10, flexWrap: "wrap" as const }}>
+              <label style={s.label}>
+                {bi("reopen_new_closes_at")}
+                <input
+                  type="datetime-local"
+                  value={newClosesAt}
+                  onChange={(e) => setNewClosesAt(e.target.value)}
+                  style={s.input}
+                />
+              </label>
+              <button
+                onClick={() => openMutation.mutate(new Date(newClosesAt).toISOString())}
+                disabled={openMutation.isPending}
+                style={s.btnPrimary}
+              >
+                {openMutation.isPending ? bi("reopening") : bi("reopen_confirm")}
+              </button>
+              <button onClick={() => setShowReopen(false)} style={s.btnGhost}>{bi("cancel")}</button>
+            </div>
+          )}
+          {reopenError && <p style={s.error}>{reopenError}</p>}
         </div>
       )}
     </SectionCard>
