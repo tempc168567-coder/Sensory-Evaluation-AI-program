@@ -35,6 +35,11 @@ Thumbs.db
 # Local notes / scratch files
 *.txt
 
+# Local test data / scratch exports (temp photos, Chinese-named CMF exports)
+Temp_Photo/
+*.xlsx
+/2026-*.csv
+
 # IDE
 .idea/
 .vscode/
