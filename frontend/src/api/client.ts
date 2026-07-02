@@ -13,7 +13,15 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const res = await fetch(`${BASE}${path}`, { ...init, headers });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`;
+    try {
+      const body = await res.json() as Record<string, unknown>;
+      if (typeof body.detail === "string") message = body.detail;
+      else if (typeof body.title === "string") message = body.title;
+    } catch { /* ignore */ }
+    throw new Error(message);
+  }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
