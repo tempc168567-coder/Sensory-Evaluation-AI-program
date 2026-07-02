@@ -38,6 +38,7 @@ from api.modules.docs_router import router as docs_router
 from api.modules.exports.schedule_report_router import router as schedule_report_router
 from api.modules.analytics.comparison_router import router as comparison_router
 from api.modules.admin.router import router as admin_router
+from api.modules.products.router import router as products_router
 
 
 @asynccontextmanager
@@ -119,6 +120,7 @@ _OPENAPI_TAGS = [
     {"name": "Report Templates", "description": "Per-organisation PDF branding (CSS override + header HTML)"},
     {"name": "Panelists",        "description": "Panelist profiles, bulk CSV import"},
     {"name": "Panels",           "description": "Panelist groups and membership"},
+    {"name": "Products",          "description": "Product and sample catalog (used to populate study sample dropdowns)"},
     {"name": "Lexicons",         "description": "Shared sensory attribute lexicons and vocabulary"},
     {"name": "Notifications",    "description": "In-app notification inbox"},
     {"name": "Dashboard",        "description": "Aggregated researcher dashboard data"},
@@ -179,6 +181,7 @@ def create_app() -> FastAPI:
     app.include_router(schedule_report_router, prefix="/api/v1")
     app.include_router(comparison_router, prefix="/api/v1")
     app.include_router(admin_router, prefix="/api/v1")
+    app.include_router(products_router, prefix="/api/v1")
     app.include_router(docs_router, prefix="/api/v1")
 
     Instrumentator().instrument(app).expose(app)

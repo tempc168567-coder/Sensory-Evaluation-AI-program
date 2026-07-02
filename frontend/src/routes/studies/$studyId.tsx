@@ -1,6 +1,7 @@
 import { createRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
+import { productsApi } from "../../api/products";
 import { bi, zh } from "../../lib/i18n";
 import { STUDY_TEMPLATES, type StudyTemplate } from "../../data/studyTemplates";
 import { authenticatedRoute } from "../_authenticated";
@@ -1092,6 +1093,24 @@ function SamplesSection({
     queryFn: () => samplesApi.list(studyId, version.version_no),
   });
 
+  const { data: catalogSamples = [] } = useQuery({
+    queryKey: ["catalog-samples"],
+    queryFn: () => productsApi.listCatalogSamples(),
+    enabled: isDraft,
+  });
+
+  // 'select' = pick from catalog; 'create' = quick-create new product+sample
+  const [mode, setMode] = useState<"select" | "create">("select");
+  useEffect(() => {
+    if (isDraft && catalogSamples.length === 0) setMode("create");
+  }, [isDraft, catalogSamples.length]);
+
+  const [form, setForm] = useState({ sampleId: "", code: "", blindCode: "" });
+  const [createForm, setCreateForm] = useState({ productName: "", lotCode: "" });
+  const [formError, setFormError] = useState<string | null>(null);
+  const [copyFromId, setCopyFromId] = useState("");
+  const [copyMsg, setCopyMsg] = useState<string | null>(null);
+
   const addMutation = useMutation({
     mutationFn: (data: { sampleId: string; code: string; blindCode: string }) =>
       samplesApi.add(studyId, version.version_no, {
@@ -1102,6 +1121,29 @@ function SamplesSection({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qKey });
       setForm({ sampleId: "", code: "", blindCode: "" });
+      setFormError(null);
+    },
+    onError: (err: Error) => setFormError(err.message),
+  });
+
+  const createAndAddMutation = useMutation({
+    mutationFn: async (data: { productName: string; lotCode: string; code: string; blindCode: string }) => {
+      const catalogSample = await productsApi.createCatalogSample({
+        product_name: data.productName,
+        lot_code: data.lotCode || undefined,
+      });
+      return samplesApi.add(studyId, version.version_no, {
+        sample_id: catalogSample.id,
+        internal_code: data.code.toUpperCase(),
+        default_blind_code: data.blindCode || undefined,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qKey });
+      qc.invalidateQueries({ queryKey: ["catalog-samples"] });
+      setCreateForm({ productName: "", lotCode: "" });
+      setForm({ sampleId: "", code: "", blindCode: "" });
+      setFormError(null);
     },
     onError: (err: Error) => setFormError(err.message),
   });
@@ -1110,11 +1152,6 @@ function SamplesSection({
     mutationFn: (sampleId: string) => samplesApi.remove(studyId, version.version_no, sampleId),
     onSuccess: () => qc.invalidateQueries({ queryKey: qKey }),
   });
-
-  const [form, setForm] = useState({ sampleId: "", code: "", blindCode: "" });
-  const [formError, setFormError] = useState<string | null>(null);
-  const [copyFromId, setCopyFromId] = useState("");
-  const [copyMsg, setCopyMsg] = useState<string | null>(null);
 
   const { data: allVersions = [] } = useQuery<StudyVersionSummary[]>({
     queryKey: ["versions", studyId],
@@ -1144,18 +1181,20 @@ function SamplesSection({
     onError: (e: Error) => setCopyMsg(e.message),
   });
 
-  function handleAdd(e: React.FormEvent) {
+  function handleSelectAdd(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
     addMutation.mutate(form);
   }
 
+  function handleCreateAdd(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    createAndAddMutation.mutate({ ...createForm, code: form.code, blindCode: form.blindCode });
+  }
+
   return (
     <SectionCard title={bi("samples")}>
-      <p style={s.hint}>
-        <strong>sample_id</strong> must be a valid UUID from the{" "}
-        <a href="/docs" target="_blank" rel="noreferrer" style={s.link}>samples table (/docs)</a>.
-      </p>
       {samples.map((s_) => (
         <SampleRow
           key={s_.id}
@@ -1166,49 +1205,114 @@ function SamplesSection({
       ))}
       {samples.length === 0 && <p style={s.muted}>{bi("no_samples_yet")}</p>}
       {isDraft && (
-        <form onSubmit={handleAdd} style={s.addForm}>
-          <label style={s.label}>
-            Sample UUID
-            <div style={{ display: "flex", gap: 6 }}>
-              <input
-                value={form.sampleId}
-                onChange={(e) => setForm((f) => ({ ...f, sampleId: e.target.value }))}
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                required
-                style={{ ...s.input, flex: 1, fontFamily: "monospace", fontSize: "0.8rem" }}
-              />
+        <div style={{ marginTop: 10 }}>
+          {catalogSamples.length > 0 && (
+            <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
               <button
                 type="button"
-                style={s.btnGhost}
-                onClick={() => setForm((f) => ({ ...f, sampleId: crypto.randomUUID() }))}
+                style={mode === "select" ? s.btnPrimary : s.btnGhost}
+                onClick={() => { setMode("select"); setFormError(null); }}
               >
-                {bi("generate_uuid")}
+                {bi("select_existing")}
+              </button>
+              <button
+                type="button"
+                style={mode === "create" ? s.btnPrimary : s.btnGhost}
+                onClick={() => { setMode("create"); setFormError(null); }}
+              >
+                + {bi("new_sample")}
               </button>
             </div>
-          </label>
-          <label style={s.label}>
-            {bi("internal_code")} <span style={s.optional}>(e.g. PROD_A)</span>
-            <input
-              value={form.code}
-              onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
-              pattern="^[A-Z0-9]+$"
-              required
-              style={s.input}
-            />
-          </label>
-          <label style={s.label}>
-            {bi("blind_code")} <span style={s.optional}>(optional, e.g. 101)</span>
-            <input
-              value={form.blindCode}
-              onChange={(e) => setForm((f) => ({ ...f, blindCode: e.target.value }))}
-              style={s.input}
-            />
-          </label>
-          {formError && <p style={s.error}>{formError}</p>}
-          <button type="submit" disabled={addMutation.isPending} style={s.btnPrimary}>
-            {addMutation.isPending ? bi("adding") : `+ ${bi("add_sample")}`}
-          </button>
-        </form>
+          )}
+
+          {mode === "select" && catalogSamples.length > 0 && (
+            <form onSubmit={handleSelectAdd} style={s.addForm}>
+              <label style={s.label}>
+                {bi("catalog_sample")}
+                <select
+                  value={form.sampleId}
+                  onChange={(e) => setForm((f) => ({ ...f, sampleId: e.target.value }))}
+                  required
+                  style={s.input}
+                >
+                  <option value="">— {bi("select_sample")} —</option>
+                  {catalogSamples.map((cs) => (
+                    <option key={cs.id} value={cs.id}>
+                      {cs.product_name}{cs.lot_code ? ` (${cs.lot_code})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label style={s.label}>
+                {bi("internal_code")} <span style={s.optional}>(e.g. PROD_A)</span>
+                <input
+                  value={form.code}
+                  onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
+                  pattern="^[A-Z0-9_]+$"
+                  required
+                  style={s.input}
+                />
+              </label>
+              <label style={s.label}>
+                {bi("blind_code")} <span style={s.optional}>(optional, e.g. 101)</span>
+                <input
+                  value={form.blindCode}
+                  onChange={(e) => setForm((f) => ({ ...f, blindCode: e.target.value }))}
+                  style={s.input}
+                />
+              </label>
+              {formError && <p style={s.error}>{formError}</p>}
+              <button type="submit" disabled={addMutation.isPending} style={s.btnPrimary}>
+                {addMutation.isPending ? bi("adding") : `+ ${bi("add_sample")}`}
+              </button>
+            </form>
+          )}
+
+          {mode === "create" && (
+            <form onSubmit={handleCreateAdd} style={s.addForm}>
+              <label style={s.label}>
+                {bi("product_name")}
+                <input
+                  value={createForm.productName}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, productName: e.target.value }))}
+                  placeholder="e.g. Orange Juice"
+                  required
+                  style={s.input}
+                />
+              </label>
+              <label style={s.label}>
+                {bi("lot_code")} <span style={s.optional}>(optional, e.g. LOT-001)</span>
+                <input
+                  value={createForm.lotCode}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, lotCode: e.target.value }))}
+                  style={s.input}
+                />
+              </label>
+              <label style={s.label}>
+                {bi("internal_code")} <span style={s.optional}>(e.g. PROD_A)</span>
+                <input
+                  value={form.code}
+                  onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
+                  pattern="^[A-Z0-9_]+$"
+                  required
+                  style={s.input}
+                />
+              </label>
+              <label style={s.label}>
+                {bi("blind_code")} <span style={s.optional}>(optional, e.g. 101)</span>
+                <input
+                  value={form.blindCode}
+                  onChange={(e) => setForm((f) => ({ ...f, blindCode: e.target.value }))}
+                  style={s.input}
+                />
+              </label>
+              {formError && <p style={s.error}>{formError}</p>}
+              <button type="submit" disabled={createAndAddMutation.isPending} style={s.btnPrimary}>
+                {createAndAddMutation.isPending ? bi("adding") : `+ ${bi("create_and_add")}`}
+              </button>
+            </form>
+          )}
+        </div>
       )}
 
       {isDraft && otherVersions.length > 0 && (

@@ -147,7 +147,7 @@ class QuestionPublic(BaseModel):
 
 class StudySampleCreate(BaseModel):
     sample_id: UUID
-    internal_code: str = Field(pattern=r"^[A-Z0-9]+$")
+    internal_code: str = Field(pattern=r"^[A-Z0-9_]+$")
     default_blind_code: str | None = None
     display_order: int = 0
 

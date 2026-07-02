@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.errors import Conflict, Forbidden, LockedResource, NotFound, Validation
@@ -245,7 +246,15 @@ class StudySampleService:
             default_blind_code=payload.default_blind_code,
             display_order=payload.display_order,
         )
-        return await self.ss_repo.create(ss)
+        try:
+            return await self.ss_repo.create(ss)
+        except IntegrityError as e:
+            pgcode = getattr(e.orig, "pgcode", None)
+            if pgcode == "23503":
+                raise NotFound("Sample", str(payload.sample_id))
+            if pgcode == "23505":
+                raise Conflict("Sample or internal code already added to this study version.")
+            raise
 
     async def remove(self, study_id: UUID, version_no: int, sample_id: UUID) -> None:
         sv = await self._assert_draft(study_id, version_no)
