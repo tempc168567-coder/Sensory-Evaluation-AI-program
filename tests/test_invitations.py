@@ -21,7 +21,7 @@ class TestInvitations:
         dep_id = open_dep["id"]
         panelist_id = str(ids["panelist_1"])  # has email
 
-        with patch("api.modules.studies.invitation_router.Queue"):
+        with patch("rq.Queue"):
             r = await client.post(
                 f"/api/v1/deployments/{dep_id}/invitations",
                 json={"panelist_ids": [panelist_id]},
@@ -37,7 +37,7 @@ class TestInvitations:
         dep_id = open_dep["id"]
         panelist_id = str(ids["panelist_2"])  # no email
 
-        with patch("api.modules.studies.invitation_router.Queue"):
+        with patch("rq.Queue"):
             r = await client.post(
                 f"/api/v1/deployments/{dep_id}/invitations",
                 json={"panelist_ids": [panelist_id]},
@@ -51,7 +51,7 @@ class TestInvitations:
         dep_id = open_dep["id"]
         panelist_id = str(ids["panelist_1"])
 
-        with patch("api.modules.studies.invitation_router.Queue"):
+        with patch("rq.Queue"):
             # First invite
             r = await client.post(
                 f"/api/v1/deployments/{dep_id}/invitations",
@@ -82,39 +82,12 @@ class TestInvitations:
         )
         assert r.status_code == 422
 
-    async def test_invite_non_online_deployment(self, client, auth, study_id=None, ids=None):
-        """Invitations should be rejected for in-person deployments."""
-        from datetime import datetime, timedelta, timezone
-
-        # Build an in-person (not online/hybrid) deployment
-        r = await client.post("/api/v1/studies", json={
-            "code": "INP01", "title": "In-Person Study", "method": "discrimination",
-        }, headers=auth)
-        sid = r.json()["id"]
-
-        r = await client.post(f"/api/v1/studies/{sid}/versions", json={}, headers=auth)
-        vno = r.json()["version_no"]
-        base = f"/api/v1/studies/{sid}/versions/{vno}"
-
-        await client.post(f"{base}/questions", json={
-            "order_no": 1, "type": "triangle", "prompt": "Q",
-            "config": {}, "per_sample": False, "is_required": True,
-        }, headers=auth)
-        await client.post(f"{base}/lock", headers=auth)
-
-        now = datetime.now(timezone.utc)
-        r = await client.post(f"{base}/deployments", json={
-            "name": "In-Person Run", "mode": "in_person",
-            "opens_at": now.isoformat(),
-            "closes_at": (now + timedelta(days=1)).isoformat(),
-        }, headers=auth)
-        dep_id = r.json()["id"]
-
-        r = await client.post(f"/api/v1/deployments/{dep_id}/open", headers=auth)
-        dep_id = r.json()["id"]
+    async def test_invite_non_online_deployment(self, client, auth, ids):
+        """Invitations should be rejected for in-booth deployments."""
+        dep = await build_triangle_deployment(client, auth, ids, mode="in_booth", code="INP01")
 
         r = await client.post(
-            f"/api/v1/deployments/{dep_id}/invitations",
+            f"/api/v1/deployments/{dep['id']}/invitations",
             json={"panelist_ids": ["00000000-0000-0000-0000-000000000001"]},
             headers=auth,
         )

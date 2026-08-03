@@ -13,12 +13,14 @@ from .methods.anova import oneway_anova
 from .methods.binomial import binomial_discrimination, dprime_thurstonian
 from .methods.bradley_terry import bradley_terry_model
 from .methods.cata import cochran_q_test, correspondence_analysis
+from .methods.dfc import dfc_analysis
 from .methods.friedman import friedman_rank_test
 from .methods.jar import jar_penalty_analysis
 from .methods.mfa import multiple_factor_analysis
 from .methods.mixed_anova import repeated_measures_anova
 from .methods.pca import run_pca
 from .methods.preference_mapping import preference_mapping
+from .methods.tcata import tcata_citation_curves
 from .methods.tds import tds_dominance_curves
 from .methods.text_frequency import text_frequency
 from .methods.ti import ti_parameters
@@ -115,6 +117,10 @@ async def _dispatch(
         return await _run_pca(parameters, deployment_id, db)
     if method == "tds_dominance_curves":
         return await _run_tds(parameters, deployment_id, db)
+    if method == "tcata_curves":
+        return await _run_tcata(parameters, deployment_id, db)
+    if method == "dfc":
+        return await _run_dfc(parameters, deployment_id, db)
     if method == "ti_parameters":
         return await _run_ti(parameters, deployment_id, db)
     if method == "friedman_rank":
@@ -874,6 +880,122 @@ async def _run_tds(
         step_ms=step_ms,
         alpha=alpha,
     )
+
+
+async def _run_tcata(
+    params: dict[str, Any],
+    deployment_id: str | None,
+    db,
+) -> dict[str, Any]:
+    """
+    TCATA citation proportion curves per sample.
+
+    Expected parameters:
+      question_code: str
+      step_ms:       int   (default 500)
+      alpha:         float (default 0.05)
+    """
+    if not deployment_id:
+        return {"error": "deployment_id is required"}
+
+    question_code = params.get("question_code")
+    if not question_code:
+        return {"error": "question_code is required"}
+
+    step_ms = int(params.get("step_ms", 500))
+    alpha = float(params.get("alpha", 0.05))
+
+    rows = await _fetch_timeseries_rows(
+        deployment_id, question_code, "tp.event IN ('check','uncheck')", db
+    )
+    if not rows:
+        return {"error": "No TCATA timeseries data found for this deployment/question"}
+
+    events_by_pan_sample: dict[str, dict[str, list[tuple[int, str | None, str]]]] = {}
+    attr_labels: dict[str, str] = {}
+
+    for row in rows:
+        pan = str(row["panelist_id"])
+        sample = str(row["sample_code"]) if row["sample_code"] else "__no_sample__"
+        attr_id = row["attribute_id"]
+        if attr_id:
+            attr_labels[attr_id] = str(row["attribute_label"] or attr_id)
+
+        events_by_pan_sample.setdefault(pan, {}).setdefault(sample, []).append(
+            (int(row["t_ms"]), attr_id, str(row["event"]))
+        )
+
+    return tcata_citation_curves(
+        events_by_pan_sample,
+        attribute_labels=attr_labels,
+        step_ms=step_ms,
+        alpha=alpha,
+    )
+
+
+async def _run_dfc(
+    params: dict[str, Any],
+    deployment_id: str | None,
+    db,
+) -> dict[str, Any]:
+    """
+    Difference-from-control analysis (Dunnett vs blind control).
+
+    Expected parameters:
+      question_code: str          — dfc question code
+      control_sample: str | None  — blind control internal_code
+                                    (default: question config control_sample)
+      alpha: float                (default 0.05)
+    """
+    if not deployment_id:
+        return {"error": "deployment_id is required"}
+
+    question_code = params.get("question_code")
+    if not question_code:
+        return {"error": "question_code is required"}
+
+    alpha = float(params.get("alpha", 0.05))
+
+    control_code = params.get("control_sample")
+    if not control_code:
+        q_row = await db.execute(
+            text(
+                "SELECT q.config "
+                "FROM questions q "
+                "JOIN study_versions sv ON sv.id = q.study_version_id "
+                "JOIN deployments d ON d.study_version_id = sv.id "
+                "WHERE q.code = :qc AND d.id = :dep_id LIMIT 1"
+            ),
+            {"qc": question_code, "dep_id": deployment_id},
+        )
+        q = q_row.mappings().first()
+        if not q:
+            return {"error": f"Question '{question_code}' not found for this deployment"}
+        control_code = (q["config"] or {}).get("control_sample")
+    if not control_code:
+        return {"error": "control_sample is required (parameter or question config)"}
+
+    rows = await db.execute(
+        text(
+            "SELECT sample_internal_code, "
+            "       COALESCE(numeric_value, integer_value::numeric) AS score "
+            "FROM v_responses_flat "
+            "WHERE deployment_id = :dep_id "
+            "  AND question_code = :qc "
+            "  AND (value_type = 'numeric' OR value_type = 'integer') "
+            "  AND sample_internal_code IS NOT NULL"
+        ),
+        {"dep_id": deployment_id, "qc": question_code},
+    )
+    groups: dict[str, list[float]] = {}
+    for row in rows.mappings():
+        if row["score"] is not None:
+            groups.setdefault(str(row["sample_internal_code"]), []).append(float(row["score"]))
+
+    if not groups:
+        return {"error": "No numeric responses found for this question"}
+
+    return dfc_analysis(groups, control_code=str(control_code), alpha=alpha)
 
 
 async def _run_ti(

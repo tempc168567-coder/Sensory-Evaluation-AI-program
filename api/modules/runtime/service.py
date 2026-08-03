@@ -14,6 +14,7 @@ from api.core.errors import Conflict, Forbidden, NotFound, Validation
 
 from .models import Response, ResponseValue, Session, Serving, SessionPlan
 from .schemas import ResponseSubmit, SessionStartRequest
+from .screener import eval_condition, extract_scalar
 
 
 _SESSION_TOKEN_PREFIX = "session_token:"
@@ -265,7 +266,7 @@ class RuntimeService:
         session_id: UUID,
         payload: ResponseSubmit,
         token_ctx: dict[str, str],
-    ) -> UUID:
+    ) -> dict[str, Any]:
         if str(session_id) != token_ctx["session_id"]:
             raise Forbidden("Session token does not match session_id")
 
@@ -322,7 +323,125 @@ class RuntimeService:
             self.db.add(rv)
 
         await self.db.flush()
-        return response.id
+
+        # Screener: answering may disqualify the session or fill a quota
+        session_status = await self._apply_screener(
+            session_id=session_id,
+            deployment_id=UUID(token_ctx["deployment_id"]),
+            token=token_ctx.get("_token"),
+        )
+        return {"response_id": response.id, "session_status": session_status}
+
+    # ------------------------------------------------------------------
+    # Screener / quota engine
+    # ------------------------------------------------------------------
+
+    async def _apply_screener(
+        self,
+        session_id: UUID,
+        deployment_id: UUID,
+        token: str | None,
+    ) -> str:
+        """Evaluate deployment screener rules against this session's answers.
+
+        Returns the resulting session status: 'in_progress', 'screened_out'
+        or 'quota_full'. Terminal statuses also revoke the session token.
+        """
+        dep_row = await self.db.execute(
+            text("SELECT config FROM deployments WHERE id = :d"),
+            {"d": str(deployment_id)},
+        )
+        dep = dep_row.mappings().first()
+        screener = ((dep["config"] if dep else None) or {}).get("screener")
+        if not screener:
+            return "in_progress"
+
+        answers = await self._load_answers_by_code(session_id)
+
+        disqualify = screener.get("disqualify_when")
+        if disqualify and eval_condition(disqualify, answers):
+            await self._terminate_session(session_id, "screened_out", "screener_disqualified", token)
+            return "screened_out"
+
+        for quota in screener.get("quotas") or []:
+            if not eval_condition(quota["when"], answers):
+                continue
+            # Serialize concurrent claims on the same quota cell
+            await self.db.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                {"key": f"{deployment_id}:{quota['name']}"},
+            )
+            await self.db.execute(
+                text(
+                    "INSERT INTO quota_claims (deployment_id, quota_name, session_id) "
+                    "VALUES (:d, :q, :s) ON CONFLICT DO NOTHING"
+                ),
+                {"d": str(deployment_id), "q": quota["name"], "s": str(session_id)},
+            )
+            cnt_row = await self.db.execute(
+                text(
+                    "SELECT COUNT(*) AS n, "
+                    "  BOOL_OR(session_id = :s) AS mine "
+                    "FROM quota_claims WHERE deployment_id = :d AND quota_name = :q"
+                ),
+                {"d": str(deployment_id), "q": quota["name"], "s": str(session_id)},
+            )
+            cnt = cnt_row.mappings().first()
+            if int(cnt["n"]) > int(quota["limit"]):
+                # Over quota — release this session's claim and terminate
+                await self.db.execute(
+                    text(
+                        "DELETE FROM quota_claims "
+                        "WHERE deployment_id = :d AND quota_name = :q AND session_id = :s"
+                    ),
+                    {"d": str(deployment_id), "q": quota["name"], "s": str(session_id)},
+                )
+                await self._terminate_session(
+                    session_id, "quota_full", f"quota_full:{quota['name']}", token
+                )
+                return "quota_full"
+
+        return "in_progress"
+
+    async def _load_answers_by_code(self, session_id: UUID) -> dict[str, Any]:
+        """Scalar answer per question code for this session (first value wins)."""
+        rows = await self.db.execute(
+            text(
+                "SELECT q.code, rv.text_value, rv.numeric_value, rv.integer_value, rv.bool_value "
+                "FROM responses r "
+                "JOIN questions q ON q.id = r.question_id "
+                "JOIN response_values rv ON rv.response_id = r.id "
+                "WHERE r.session_id = :sid AND q.code IS NOT NULL "
+                "ORDER BY r.responded_at, rv.id"
+            ),
+            {"sid": str(session_id)},
+        )
+        answers: dict[str, Any] = {}
+        for row in rows.mappings():
+            code = str(row["code"])
+            if code in answers:
+                continue
+            scalar = extract_scalar(dict(row))
+            if scalar is not None:
+                answers[code] = scalar
+        return answers
+
+    async def _terminate_session(
+        self,
+        session_id: UUID,
+        status: str,
+        reason: str,
+        token: str | None,
+    ) -> None:
+        await self.db.execute(
+            text(
+                "UPDATE sessions SET status = CAST(:st AS session_status), "
+                "invalidation_reason = :reason, completed_at = :now WHERE id = :sid"
+            ),
+            {"st": status, "reason": reason, "now": datetime.now(timezone.utc), "sid": str(session_id)},
+        )
+        if token:
+            await self.redis.delete(f"{_SESSION_TOKEN_PREFIX}{token}")
 
     async def complete_session(self, session_id: UUID, token_ctx: dict[str, str]) -> None:
         if str(session_id) != token_ctx["session_id"]:
@@ -331,6 +450,8 @@ class RuntimeService:
         sess = await self.db.get(Session, session_id)
         if not sess:
             raise NotFound("Session", str(session_id))
+        if sess.status not in ("in_progress", "not_started"):
+            raise Conflict(f"Session is {sess.status}")
         sess.status = "completed"
         sess.completed_at = datetime.now(timezone.utc)
         await self.db.flush()

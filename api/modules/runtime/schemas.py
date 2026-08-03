@@ -75,6 +75,9 @@ class ResponseSubmit(BaseModel):
 class ResponseResult(BaseModel):
     response_id: UUID
     accepted: bool
+    # 'in_progress' | 'screened_out' | 'quota_full' — terminal statuses mean
+    # the screener ended the session and the session token has been revoked.
+    session_status: str = "in_progress"
 
 
 class SessionStatus(BaseModel):
@@ -87,7 +90,7 @@ class SessionStatus(BaseModel):
 class TimeseriesPoint(BaseModel):
     t_ms: int
     attribute_id: UUID | None = None
-    event: str | None = None       # "start" | "dominant" | "stop"  (TDS)
+    event: str | None = None       # "start" | "dominant" | "stop" (TDS); "check" | "uncheck" (TCATA)
     intensity: float | None = None  # TI
 
 

@@ -57,7 +57,8 @@ class TestVersions:
         )
         assert r.status_code == 201
         body = r.json()
-        assert body["version_no"] == 1
+        # v1 is auto-created with the study, so an explicit POST yields v2
+        assert body["version_no"] == 2
         assert body["status"] == "draft"
 
     async def test_list_versions(self, client, auth, study, version):
@@ -201,3 +202,146 @@ class TestDeployments:
         opened = r.json()
         assert opened["status"] == "open"
         assert opened["access_token"] is not None
+
+    async def _open_deployment(self, client, auth, study_id, version_no, ids, closes_in):
+        """Create + open a deployment closing `closes_in` from now; return its dict."""
+        await self._locked_version(client, auth, study_id, version_no, ids)
+        now = datetime.now(timezone.utc)
+        base = f"/api/v1/studies/{study_id}/versions/{version_no}"
+        r = await client.post(f"{base}/deployments", json={
+            "name": "Reopen Test", "mode": "online",
+            "opens_at": now.isoformat(),
+            "closes_at": (now + closes_in).isoformat(),
+        }, headers=auth)
+        assert r.status_code == 201, r.text
+        dep = r.json()
+        r = await client.post(f"/api/v1/deployments/{dep['id']}/open", headers=auth)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    async def test_reopen_closed_with_new_closes_at(self, client, auth, study, version, ids):
+        sid, vno = study["id"], version["version_no"]
+        dep = await self._open_deployment(client, auth, sid, vno, ids, timedelta(days=1))
+
+        r = await client.post(f"/api/v1/deployments/{dep['id']}/close", headers=auth)
+        assert r.status_code == 200
+        assert r.json()["status"] == "closed"
+
+        new_close = datetime.now(timezone.utc) + timedelta(days=14)
+        r = await client.post(
+            f"/api/v1/deployments/{dep['id']}/open",
+            json={"closes_at": new_close.isoformat()}, headers=auth,
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "open"
+
+    async def test_reopen_closed_keeps_future_closes_at(self, client, auth, study, version, ids):
+        """Reopen with no payload succeeds while the existing closes_at is still future."""
+        sid, vno = study["id"], version["version_no"]
+        dep = await self._open_deployment(client, auth, sid, vno, ids, timedelta(days=7))
+
+        await client.post(f"/api/v1/deployments/{dep['id']}/close", headers=auth)
+
+        r = await client.post(f"/api/v1/deployments/{dep['id']}/open", headers=auth)
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "open"
+
+    async def test_reopen_rejects_past_closes_at(self, client, auth, study, version, ids):
+        sid, vno = study["id"], version["version_no"]
+        dep = await self._open_deployment(client, auth, sid, vno, ids, timedelta(days=1))
+
+        await client.post(f"/api/v1/deployments/{dep['id']}/close", headers=auth)
+
+        past = datetime.now(timezone.utc) - timedelta(days=1)
+        r = await client.post(
+            f"/api/v1/deployments/{dep['id']}/open",
+            json={"closes_at": past.isoformat()}, headers=auth,
+        )
+        assert r.status_code == 409, r.text
+
+    async def test_delete_scheduled_deployment(self, client, auth, study, version, ids):
+        sid, vno = study["id"], version["version_no"]
+        await self._locked_version(client, auth, sid, vno, ids)
+
+        now = datetime.now(timezone.utc)
+        r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json={
+            "name": "Delete Me", "mode": "online",
+            "opens_at": now.isoformat(),
+            "closes_at": (now + timedelta(days=7)).isoformat(),
+        }, headers=auth)
+        assert r.status_code == 201, r.text
+        dep_id = r.json()["id"]
+
+        r = await client.delete(f"/api/v1/deployments/{dep_id}", headers=auth)
+        assert r.status_code == 204, r.text
+
+        r = await client.get(f"/api/v1/deployments/{dep_id}", headers=auth)
+        assert r.status_code == 404
+
+    async def test_delete_deployment_with_sessions_conflicts(self, client, auth, study, version, ids):
+        from api.core.db import SessionFactory
+        from sqlalchemy import text as sql_text
+
+        dep = await self._open_deployment(client, auth, study["id"], version["version_no"], ids, timedelta(days=1))
+
+        async with SessionFactory() as db:
+            async with db.begin():
+                await db.execute(sql_text("SET LOCAL app.role = 'system'"))
+                await db.execute(sql_text("""
+                    INSERT INTO sessions (id, deployment_id, panelist_id, status, created_at)
+                    VALUES (gen_random_uuid(), :dep_id, :panelist_id, 'not_started', now())
+                """), {"dep_id": dep["id"], "panelist_id": str(ids["panelist_1"])})
+
+        r = await client.delete(f"/api/v1/deployments/{dep['id']}", headers=auth)
+        assert r.status_code == 409, r.text
+
+    async def test_create_duplicate_mode_deployment_conflicts(self, client, auth, study, version, ids):
+        sid, vno = study["id"], version["version_no"]
+        await self._locked_version(client, auth, sid, vno, ids)
+
+        now = datetime.now(timezone.utc)
+        payload = {
+            "name": "First", "mode": "online",
+            "opens_at": now.isoformat(),
+            "closes_at": (now + timedelta(days=7)).isoformat(),
+        }
+        r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json=payload, headers=auth)
+        assert r.status_code == 201, r.text
+
+        payload["name"] = "Second"
+        r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json=payload, headers=auth)
+        assert r.status_code == 409, r.text
+
+    async def test_create_different_mode_deployment_allowed(self, client, auth, study, version, ids):
+        sid, vno = study["id"], version["version_no"]
+        await self._locked_version(client, auth, sid, vno, ids)
+
+        now = datetime.now(timezone.utc)
+        base_payload = {
+            "opens_at": now.isoformat(),
+            "closes_at": (now + timedelta(days=7)).isoformat(),
+        }
+        r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json={
+            **base_payload, "name": "Online Run", "mode": "online",
+        }, headers=auth)
+        assert r.status_code == 201, r.text
+
+        r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json={
+            **base_payload, "name": "Booth Run", "mode": "in_booth",
+        }, headers=auth)
+        assert r.status_code == 201, r.text
+
+    async def test_create_after_closing_duplicate_mode_allowed(self, client, auth, study, version, ids):
+        sid, vno = study["id"], version["version_no"]
+        dep = await self._open_deployment(client, auth, sid, vno, ids, timedelta(days=1))
+        assert dep["mode"] == "online"
+
+        await client.post(f"/api/v1/deployments/{dep['id']}/close", headers=auth)
+
+        now = datetime.now(timezone.utc)
+        r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json={
+            "name": "Next Round", "mode": "online",
+            "opens_at": now.isoformat(),
+            "closes_at": (now + timedelta(days=7)).isoformat(),
+        }, headers=auth)
+        assert r.status_code == 201, r.text

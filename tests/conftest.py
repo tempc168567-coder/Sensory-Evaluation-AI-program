@@ -191,13 +191,13 @@ def ids():
 
 # ── Study scaffold helper ─────────────────────────────────────────────────────
 
-async def build_triangle_deployment(client, auth, ids):
+async def build_triangle_deployment(client, auth, ids, mode="online", code="TRI01"):
     """Create a triangle study through lock + deployment open. Returns deployment dict."""
     from datetime import timedelta
 
     # Study
     r = await client.post("/api/v1/studies", json={
-        "code": "TRI01", "title": "Triangle Test Study",
+        "code": code, "title": "Triangle Test Study",
         "method": "discrimination",
     }, headers=auth)
     assert r.status_code == 201, r.text
@@ -219,9 +219,9 @@ async def build_triangle_deployment(client, auth, ids):
     question_id = r.json()["id"]
 
     # Samples
-    for sid, code in [(str(ids["sample_a"]), "SA"), (str(ids["sample_b"]), "SB")]:
+    for sid, sample_code in [(str(ids["sample_a"]), "SA"), (str(ids["sample_b"]), "SB")]:
         r = await client.post(f"{base}/samples", json={
-            "sample_id": sid, "internal_code": code,
+            "sample_id": sid, "internal_code": sample_code,
         }, headers=auth)
         assert r.status_code == 201, r.text
 
@@ -246,7 +246,7 @@ async def build_triangle_deployment(client, auth, ids):
     now = datetime.now(timezone.utc)
     r = await client.post(f"{base}/deployments", json={
         "name": "Test Run",
-        "mode": "online",
+        "mode": mode,
         "opens_at": now.isoformat(),
         "closes_at": (now + timedelta(days=7)).isoformat(),
     }, headers=auth)

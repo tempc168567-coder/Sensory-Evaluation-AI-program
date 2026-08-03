@@ -640,9 +640,28 @@ async def close_deployment(
         return DeploymentPublic.model_validate(dep, from_attributes=True)
 
 
+@router.delete("/deployments/{deployment_id}", status_code=204)
+async def delete_deployment(
+    deployment_id: UUID,
+    auth: AuthContext = Depends(require_role("researcher", "panel_manager")),
+) -> None:
+    async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as session:
+        svc = DeploymentService(session)
+        await svc.delete(deployment_id)
+
+
+class QuotaStats(BaseModel):
+    name: str
+    limit: int
+    claimed: int
+
+
 class DeploymentStats(BaseModel):
     session_count: int
     completed_count: int
+    screened_out_count: int = 0
+    quota_full_count: int = 0
+    quotas: list[QuotaStats] = []
 
 
 @router.get("/deployments/{deployment_id}/stats", response_model=DeploymentStats)
@@ -654,27 +673,49 @@ async def get_deployment_stats(
     async with sys_session() as db:
         dep_row = await db.execute(
             text(
-                "SELECT d.id FROM deployments d "
+                "SELECT d.id, d.config FROM deployments d "
                 "JOIN study_versions sv ON sv.id = d.study_version_id "
                 "JOIN studies s ON s.id = sv.study_id "
                 "WHERE d.id = :id AND s.organization_id = :org"
             ),
             {"id": str(deployment_id), "org": str(auth.org_id)},
         )
-        if not dep_row.mappings().first():
+        dep = dep_row.mappings().first()
+        if not dep:
             from api.core.errors import NotFound
             raise NotFound("Deployment", str(deployment_id))
 
         stats_row = await db.execute(
             text(
                 "SELECT COUNT(*) AS session_count, "
-                "COUNT(*) FILTER (WHERE status = 'completed') AS completed_count "
+                "COUNT(*) FILTER (WHERE status = 'completed') AS completed_count, "
+                "COUNT(*) FILTER (WHERE status = 'screened_out') AS screened_out_count, "
+                "COUNT(*) FILTER (WHERE status = 'quota_full') AS quota_full_count "
                 "FROM sessions WHERE deployment_id = :id"
             ),
             {"id": str(deployment_id)},
         )
         stats = stats_row.mappings().first()
+
+        quotas: list[QuotaStats] = []
+        quota_defs = ((dep["config"] or {}).get("screener") or {}).get("quotas") or []
+        if quota_defs:
+            claim_rows = await db.execute(
+                text(
+                    "SELECT quota_name, COUNT(*) AS n FROM quota_claims "
+                    "WHERE deployment_id = :id GROUP BY quota_name"
+                ),
+                {"id": str(deployment_id)},
+            )
+            claimed = {r["quota_name"]: int(r["n"]) for r in claim_rows.mappings()}
+            quotas = [
+                QuotaStats(name=q["name"], limit=int(q["limit"]), claimed=claimed.get(q["name"], 0))
+                for q in quota_defs
+            ]
     return DeploymentStats(
         session_count=int(stats["session_count"] or 0),
         completed_count=int(stats["completed_count"] or 0),
+        screened_out_count=int(stats["screened_out_count"] or 0),
+        quota_full_count=int(stats["quota_full_count"] or 0),
+        quotas=quotas,
     )

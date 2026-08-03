@@ -157,7 +157,7 @@ function QuestionsSection({
         type,
         prompt,
         config,
-        per_sample: type === "line_scale",
+        per_sample: ["line_scale", "dfc", "tds", "tcata", "ti"].includes(type),
         is_required: true,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qKey }),
@@ -177,6 +177,14 @@ function QuestionsSection({
     e.preventDefault();
     const defaultConfig = newType === "line_scale"
       ? { scale_min: 0, scale_max: 15, scale_type: "unstructured_line", step: 0.5, anchors: [{ at: 0, label: "none" }, { at: 15, label: "intense" }] }
+      : newType === "dfc"
+      ? { scale_min: 0, scale_max: 10, control_sample: "CONTROL", scale_labels: ["無差異 No difference", "極大差異 Extremely different"] }
+      : newType === "tcata"
+      ? { duration_ms: 60000, attribute_pool: [] }
+      : newType === "tds"
+      ? { duration_ms: 60000, attribute_pool: [] }
+      : newType === "ti"
+      ? { duration_ms: 60000, intensity_scale: { min: 0, max: 10 } }
       : {};
     addMutation.mutate({ prompt, type: newType, config: defaultConfig });
   }
@@ -254,6 +262,14 @@ function QuestionsSection({
                   <option value="tetrad">四組測試 (Tetrad)</option>
                   <option value="two_afc">二選一強迫選擇 (2-AFC)</option>
                   <option value="three_afc">三選一強迫選擇 (3-AFC)</option>
+                </optgroup>
+                <optgroup label="品管 (QC)">
+                  <option value="dfc">對照差異 (DFC / DOD)</option>
+                </optgroup>
+                <optgroup label="時序 (Temporal)">
+                  <option value="tds">TDS 時域主導性</option>
+                  <option value="tcata">TCATA 時序勾選</option>
+                  <option value="ti">TI 時域強度</option>
                 </optgroup>
               </select>
               <button type="submit" disabled={addMutation.isPending} style={s.btnPrimary}>
@@ -1547,6 +1563,22 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
     onSuccess: () => qc.invalidateQueries({ queryKey: depsKey }),
   });
 
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteMutation = useMutation({
+    mutationFn: (deploymentId: string) => deploymentsApi.delete(deploymentId),
+    onSuccess: () => {
+      setDeleteError(null);
+      qc.invalidateQueries({ queryKey: depsKey });
+    },
+    onError: (err: Error) => setDeleteError(err.message),
+  });
+
+  function handleDelete(deploymentId: string) {
+    if (!confirm(bi("delete_deployment_confirm"))) return;
+    setDeleteError(null);
+    deleteMutation.mutate(deploymentId);
+  }
+
   const now = new Date();
   const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const toLocal = (d: Date) => d.toISOString().slice(0, 16);
@@ -1719,7 +1751,17 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
                 </button>
               </>
             )}
+            {(deployment.status === "scheduled" || (stats && stats.session_count === 0)) && (
+              <button
+                onClick={() => handleDelete(deployment.id)}
+                disabled={deleteMutation.isPending}
+                style={s.btnDanger}
+              >
+                {deleteMutation.isPending ? bi("deleting_deployment") : bi("delete_deployment")}
+              </button>
+            )}
           </div>
+          {deleteError && <p style={s.error}>{deleteError}</p>}
 
           {deployment.status === "closed" && showReopen && (
             <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginTop: 10, flexWrap: "wrap" as const }}>
@@ -1743,6 +1785,25 @@ function DeploymentSection({ studyId, version }: { studyId: string; version: Stu
             </div>
           )}
           {reopenError && <p style={s.error}>{reopenError}</p>}
+        </div>
+      )}
+
+      {deployments.length > 1 && (
+        <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px solid #e5e7eb" }}>
+          <p style={s.muted}>{bi("other_deployments")}</p>
+          {(deployments as DeploymentPublic[]).slice(1).map((d) => (
+            <div key={d.id} style={{ ...s.listRow, marginTop: 6 }}>
+              <strong>{d.name}</strong>
+              <span style={s.statusBadge}>{d.status}</span>
+              <button
+                onClick={() => handleDelete(d.id)}
+                disabled={deleteMutation.isPending}
+                style={{ ...s.btnDanger, marginLeft: "auto" }}
+              >
+                {deleteMutation.isPending ? bi("deleting_deployment") : bi("delete_deployment")}
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </SectionCard>
@@ -2459,7 +2520,9 @@ const ANALYSIS_METHODS = [
   { value: "bradley_terry", label: "布雷德利-特里模型 (Bradley-Terry, Preference)" },
   { value: "preference_mapping", label: "偏好圖譜 (Preference Mapping, PREFMAP)" },
   { value: "tds_dominance_curves", label: "TDS 主導性曲線 (TDS — Dominance Curves)" },
+  { value: "tcata_curves", label: "TCATA 引用比例曲線 (TCATA — Citation Curves)" },
   { value: "ti_parameters", label: "TI 參數與均值曲線 (TI — Parameters & Mean Curve)" },
+  { value: "dfc", label: "對照差異分析 (DFC — Dunnett vs Control)" },
   { value: "text_frequency", label: "文字頻率 (Text — Word Frequency)" },
 ];
 
@@ -2864,6 +2927,7 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
   const [exportId, setExportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fmt, setFmt] = useState<"pdf" | "pptx">("pdf");
 
   const { data: exportJob } = useQuery<ExportPublic>({
     queryKey: ["export", exportId],
@@ -2882,7 +2946,7 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
       const job = await exportsApi.submit({
         resource_type: "analysis",
         resource_id: analysisId,
-        export_type: "pdf",
+        export_type: fmt,
       });
       setExportId(job.id);
     } catch (e: unknown) {
@@ -2899,15 +2963,22 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       {!exportId && (
-        <button onClick={handleExport} disabled={submitting} style={{ ...s.btnGhost, fontSize: "0.78rem", padding: "0.25rem 0.6rem" }}>
-          {submitting ? bi("queuing") : bi("export_pdf")}
-        </button>
+        <>
+          <select value={fmt} onChange={(e) => setFmt(e.target.value as "pdf" | "pptx")}
+            style={{ ...s.input, fontSize: "0.75rem", padding: "2px 4px" }}>
+            <option value="pdf">PDF</option>
+            <option value="pptx">PowerPoint (.pptx)</option>
+          </select>
+          <button onClick={handleExport} disabled={submitting} style={{ ...s.btnGhost, fontSize: "0.78rem", padding: "0.25rem 0.6rem" }}>
+            {submitting ? bi("queuing") : bi("export_pdf")}
+          </button>
+        </>
       )}
       {isRunning && <span style={{ ...s.muted, fontSize: "0.75rem" }}>{bi("generating_pdf")}</span>}
       {isDone && exportJob?.id && (
         <a
           href={`/api/v1/exports/${exportJob.id}/download`}
-          download={`report_${analysisId.slice(0, 8)}.pdf`}
+          download={`report_${analysisId.slice(0, 8)}.${fmt}`}
           style={{ ...s.btnGhost, textDecoration: "none", fontSize: "0.78rem", padding: "0.25rem 0.6rem", color: "#2563eb" }}
         >
           {bi("download_pdf")} ↓
@@ -2928,7 +2999,7 @@ function StudyReportButton({ versionId }: { versionId: string }) {
   const [exportId, setExportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [fmt, setFmt] = useState<"pdf" | "docx">("pdf");
+  const [fmt, setFmt] = useState<"pdf" | "docx" | "xlsx">("pdf");
 
   const { data: exportJob } = useQuery<ExportPublic>({
     queryKey: ["export", exportId],
@@ -2965,10 +3036,11 @@ function StudyReportButton({ versionId }: { versionId: string }) {
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       {!exportId && (
         <>
-          <select value={fmt} onChange={(e) => setFmt(e.target.value as "pdf" | "docx")}
+          <select value={fmt} onChange={(e) => setFmt(e.target.value as "pdf" | "docx" | "xlsx")}
             style={{ ...s.input, fontSize: "0.8rem", padding: "3px 6px" }}>
             <option value="pdf">PDF</option>
             <option value="docx">Word (.docx)</option>
+            <option value="xlsx">Excel (.xlsx)</option>
           </select>
           <button onClick={handleExport} disabled={submitting} style={{ ...s.btnGhost, fontSize: "0.8rem" }}>
             {submitting ? bi("queuing") : `${bi("download_study_report")} (${fmt.toUpperCase()})`}
@@ -3197,7 +3269,9 @@ function AnalysisResult({
   if (method === "bradley_terry") return <BradleyTerryResult result={result} />;
   if (method === "preference_mapping") return <PrefmapResult result={result} />;
   if (method === "tds_dominance_curves") return <TdsCurvesResult result={result} />;
+  if (method === "tcata_curves") return <TcataCurvesResult result={result} />;
   if (method === "ti_parameters") return <TiParametersResult result={result} />;
+  if (method === "dfc") return <DfcResult result={result} />;
   if (method === "text_frequency") return <TextFrequencyResult result={result} />;
 
   // binomial_discrimination or dprime_thurstonian
@@ -3685,6 +3759,155 @@ function TdsCurvesResult({ result }: { result: Record<string, unknown> }) {
           Significance (p = {criticalRate.toFixed(3)})
         </div>
       </div>
+    </div>
+  );
+}
+
+function TcataCurvesResult({ result }: { result: Record<string, unknown> }) {
+  const samples    = (result.samples    as string[]) ?? [];
+  const attributes = (result.attributes as string[]) ?? [];
+  const timeGridMs = (result.time_grid_ms as number[]) ?? [];
+  const curves     = (result.citation_proportions as Record<string, Record<string, number[]>>) ?? {};
+  const nEvals     = (result.n_evaluations as Record<string, number>) ?? {};
+
+  const [selSample, setSelSample] = useState(samples[0] ?? "");
+
+  if (!samples.length || !attributes.length || !timeGridMs.length) {
+    return <p style={s.muted}>No TCATA data to display.</p>;
+  }
+
+  const sampleCurves = curves[selSample] ?? {};
+  const timeAxisSec = timeGridMs.map((t) => t / 1000);
+  const maxT = Math.max(...timeAxisSec, 1);
+
+  const W = 520, H = 300, PL = 46, PB = 30, PT = 14, PR = 16;
+  const pW = W - PL - PR, pH = H - PT - PB;
+  const toX = (t: number) => PL + (t / maxT) * pW;
+  const toY = (r: number) => PT + pH - r * pH;
+
+  const yTicks = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
+  const xTicks = Array.from({ length: Math.ceil(maxT / 10) + 1 }, (_, i) => i * 10).filter((v) => v <= maxT);
+
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
+        <p style={{ ...cs.chartLabel, margin: 0 }}>
+          TCATA Citation Curves — {nEvals[selSample] ?? "?"} evaluations
+        </p>
+        {samples.length > 1 && (
+          <select value={selSample} onChange={(e) => setSelSample(e.target.value)}
+            style={{ fontSize: "0.78rem", padding: "2px 6px", border: "1px solid #d1d5db", borderRadius: 4 }}>
+            {samples.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        )}
+      </div>
+
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: W, height: "auto", border: "1px solid #e5e7eb", borderRadius: 6, background: "#fafafa" }}>
+        {yTicks.map((tick) => (
+          <g key={`y${tick}`}>
+            <line x1={PL} y1={toY(tick)} x2={W - PR} y2={toY(tick)} stroke={tick === 0 ? "#d1d5db" : "#f3f4f6"} strokeWidth={1} />
+            <text x={PL - 4} y={toY(tick) + 4} textAnchor="end" fontSize={9} fill="#9ca3af">{Math.round(tick * 100)}%</text>
+          </g>
+        ))}
+        {xTicks.map((tick) => (
+          <g key={`x${tick}`}>
+            <line x1={toX(tick)} y1={PT} x2={toX(tick)} y2={H - PB} stroke="#f3f4f6" strokeWidth={1} />
+            <text x={toX(tick)} y={H - PB + 12} textAnchor="middle" fontSize={9} fill="#9ca3af">{tick}s</text>
+          </g>
+        ))}
+        {attributes.map((attr, ai) => {
+          const rates = sampleCurves[attr];
+          if (!rates?.length) return null;
+          const pts = rates.map((r, i) => `${toX(timeAxisSec[i]).toFixed(1)},${toY(r).toFixed(1)}`).join(" ");
+          return <polyline key={attr} points={pts} fill="none" stroke={TDS_LINE_COLORS[ai % TDS_LINE_COLORS.length]} strokeWidth={2} strokeLinejoin="round" />;
+        })}
+        <text x={PL + pW / 2} y={H - 3} textAnchor="middle" fontSize={9} fill="#6b7280">Time (s)</text>
+        <text x={11} y={PT + pH / 2} textAnchor="middle" fontSize={9} fill="#6b7280" transform={`rotate(-90,11,${PT + pH / 2})`}>Citation Proportion</text>
+      </svg>
+
+      <div style={{ display: "flex", flexWrap: "wrap" as const, gap: "0.35rem 1rem", marginTop: 6 }}>
+        {attributes.map((attr, ai) => (
+          <div key={attr} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "0.74rem" }}>
+            <span style={{ display: "inline-block", width: 18, height: 3, background: TDS_LINE_COLORS[ai % TDS_LINE_COLORS.length], borderRadius: 2 }} />
+            {attr}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DfcResult({ result }: { result: Record<string, unknown> }) {
+  type DfcDesc = { n: number; mean: number; sd: number | null; adjusted_difference: number; is_control: boolean };
+  type DfcComp = { sample: string; mean_diff_vs_control: number; statistic: number; p_adj: number; significant: boolean };
+  const descriptive = (result.descriptive as Record<string, DfcDesc>) ?? {};
+  const dunnett = (result.dunnett as DfcComp[]) ?? [];
+  const controlSample = result.control_sample as string | undefined;
+  const pValue = result.p_value as number | undefined;
+  const significant = result.significant as boolean | undefined;
+
+  const thStyle: React.CSSProperties = { textAlign: "left", padding: "4px 10px", fontSize: "0.74rem", color: "#6b7280", borderBottom: "1px solid #e5e7eb" };
+  const tdStyle: React.CSSProperties = { padding: "4px 10px", fontSize: "0.8rem", borderBottom: "1px solid #f3f4f6" };
+
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: "flex", flexWrap: "wrap" as const, gap: "0.75rem 1.5rem", padding: "0.75rem", background: "#f9fafb", borderRadius: 6, marginBottom: 10 }}>
+        <Stat label="Blind Control" value={controlSample ?? "—"} />
+        <Stat label="ANOVA p-value" value={typeof pValue === "number" ? pValue.toFixed(4) : "—"} />
+        <Stat
+          label={bi("significant")}
+          value={significant === undefined ? "—" : significant ? bi("yes_check") : bi("no")}
+          highlight={significant === true ? "green" : significant === false ? "red" : undefined}
+        />
+      </div>
+
+      <table style={{ borderCollapse: "collapse", width: "100%", maxWidth: 620 }}>
+        <thead>
+          <tr>
+            <th style={thStyle}>Sample</th>
+            <th style={thStyle}>n</th>
+            <th style={thStyle}>Mean</th>
+            <th style={thStyle}>SD</th>
+            <th style={thStyle}>Adj. Diff vs Control</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(descriptive).map(([sample, d]) => (
+            <tr key={sample} style={d.is_control ? { background: "#eff6ff" } : undefined}>
+              <td style={tdStyle}>{sample}{d.is_control ? " (control)" : ""}</td>
+              <td style={tdStyle}>{d.n}</td>
+              <td style={tdStyle}>{d.mean.toFixed(3)}</td>
+              <td style={tdStyle}>{d.sd != null ? d.sd.toFixed(3) : "—"}</td>
+              <td style={tdStyle}>{d.adjusted_difference.toFixed(3)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {dunnett.length > 0 && (
+        <table style={{ borderCollapse: "collapse", width: "100%", maxWidth: 620, marginTop: 12 }}>
+          <thead>
+            <tr>
+              <th style={thStyle}>Sample vs Control (Dunnett)</th>
+              <th style={thStyle}>Mean Diff</th>
+              <th style={thStyle}>p (adj)</th>
+              <th style={thStyle}>{bi("significant")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dunnett.map((c) => (
+              <tr key={c.sample}>
+                <td style={tdStyle}>{c.sample}</td>
+                <td style={tdStyle}>{c.mean_diff_vs_control.toFixed(3)}</td>
+                <td style={tdStyle}>{c.p_adj.toFixed(4)}</td>
+                <td style={{ ...tdStyle, color: c.significant ? "#16a34a" : "#9ca3af", fontWeight: c.significant ? 700 : 400 }}>
+                  {c.significant ? bi("yes_check") : bi("no")}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
@@ -4730,6 +4953,7 @@ function ExportSection({ studyId, version }: { studyId: string; version: StudyVe
   });
 
   const [selectedDepId, setSelectedDepId] = useState<string>("");
+  const [rawFmt, setRawFmt] = useState<"csv" | "xlsx">("csv");
   const activeDeployment = deployments.find((d) => d.id === selectedDepId) ?? deployments[0];
 
   const exKey = ["exports", activeDeployment?.id ?? "none"];
@@ -4750,7 +4974,7 @@ function ExportSection({ studyId, version }: { studyId: string; version: StudyVe
       exportsApi.submit({
         resource_type: "deployment",
         resource_id: activeDeployment!.id,
-        export_type: "csv",
+        export_type: rawFmt,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: exKey }),
   });
@@ -4793,6 +5017,11 @@ function ExportSection({ studyId, version }: { studyId: string; version: StudyVe
         {deployments.length === 1 && (
           <span style={s.muted}>Deployment: <strong>{activeDeployment?.name}</strong></span>
         )}
+        <select value={rawFmt} onChange={(e) => setRawFmt(e.target.value as "csv" | "xlsx")}
+          style={{ ...s.input, fontSize: "0.8rem", padding: "3px 6px" }}>
+          <option value="csv">CSV</option>
+          <option value="xlsx">Excel (.xlsx)</option>
+        </select>
         <button
           onClick={() => submitMutation.mutate()}
           disabled={submitMutation.isPending}
@@ -4827,7 +5056,7 @@ function ExportRow({ exp }: { exp: ExportPublic }) {
       {exp.status === "completed" && exp.download_url && (
         <a
           href={exp.download_url}
-          download={`export_${exp.id}.csv`}
+          download={`export_${exp.id}.${exp.export_type}`}
           style={{ ...s.btnGhost, textDecoration: "none", fontSize: "0.8rem", padding: "0.3rem 0.75rem" }}
         >
           {bi("download")} ↓

@@ -100,6 +100,24 @@ class TestFullSessionFlow:
         assert r.status_code == 200
         assert r.json()["status"] == "completed"
 
+    async def test_unknown_external_id_returns_404(self, client, auth, ids):
+        dep = await build_triangle_deployment(client, auth, ids)
+        token = dep["access_token"]
+
+        r = await client.post("/api/v1/run/sessions", json={
+            "external_id": "NO-SUCH-EVALUATOR", "locale": "en",
+        }, headers={"X-Deployment-Token": token})
+        assert r.status_code == 404, r.text
+
+    async def test_missing_both_identifiers_returns_422(self, client, auth, ids):
+        dep = await build_triangle_deployment(client, auth, ids)
+        token = dep["access_token"]
+
+        r = await client.post("/api/v1/run/sessions", json={
+            "locale": "en",
+        }, headers={"X-Deployment-Token": token})
+        assert r.status_code == 422, r.text
+
     async def test_cannot_reuse_session_token_after_complete(self, client, auth, ids):
         dep = await build_triangle_deployment(client, auth, ids)
         token = dep["access_token"]

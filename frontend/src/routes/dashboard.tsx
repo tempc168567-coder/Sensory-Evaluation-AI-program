@@ -28,7 +28,9 @@ const METHOD_LABELS: Record<string, string> = {
   spider_plot: "Spider",
   pca: "PCA",
   tds_dominance_curves: "TDS",
+  tcata_curves: "TCATA",
   ti_parameters: "TI",
+  dfc: "DFC",
 };
 
 // ── Page ──────────────────────────────────────────────────────────────────────

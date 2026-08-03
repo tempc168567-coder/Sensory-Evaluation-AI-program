@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import DesignMatrix, Deployment, Question, QuestionOption, StudySample, StudyVersion
@@ -135,3 +135,11 @@ class DeploymentRepo:
         self.db.add(dep)
         await self.db.flush()
         return dep
+
+    async def count_sessions(self, deployment_id: UUID) -> int:
+        stmt = text("SELECT count(*) FROM sessions WHERE deployment_id = :dep_id")
+        return (await self.db.execute(stmt, {"dep_id": str(deployment_id)})).scalar_one()
+
+    async def delete(self, dep: Deployment) -> None:
+        await self.db.delete(dep)
+        await self.db.flush()

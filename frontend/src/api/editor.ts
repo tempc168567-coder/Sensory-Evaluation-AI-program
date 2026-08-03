@@ -169,6 +169,8 @@ export const deploymentsApi = {
     }),
   close: (deploymentId: string) =>
     apiFetch<DeploymentPublic>(`/deployments/${deploymentId}/close`, { method: "POST" }),
+  delete: (deploymentId: string) =>
+    apiFetch<void>(`/deployments/${deploymentId}`, { method: "DELETE" }),
   stats: (deploymentId: string) =>
     apiFetch<DeploymentStats>(`/deployments/${deploymentId}/stats`),
 };

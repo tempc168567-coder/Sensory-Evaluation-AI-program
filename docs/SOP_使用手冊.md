@@ -69,6 +69,10 @@
 | | `tetrad` | 四組測試 |
 | | `two_afc` | 2-AFC 二選一強迫選擇 |
 | | `three_afc` | 3-AFC 三選一強迫選擇 |
+| **品管 (QC)** | `dfc` | 對照差異 DFC / DOD（評分測試樣與標示對照樣的差異程度，含盲對照） |
+| **時序 (Temporal)** | `tds` | TDS 時序主導性（點擊當下最主導的屬性） |
+| | `ti` | TI 時間強度曲線（滑桿 10 Hz 連續取樣） |
+| | `tcata` | TCATA 時序勾選（隨時勾選 / 取消符合當下感受的屬性） |
 
 #### 新增問題
 
@@ -78,6 +82,42 @@
    - `scale_type`：`unstructured_line`（一般） / `structured_line`（有刻度）
    - **Anchors**：可增刪錨點（at 值 + label + 可選 reference 樣品）
 3. 若要使用**多語言題目**，點擊題目右側 🌐 按鈕，展開各語言欄位（繁中 / 法 / 日 / 西 / 德）填入翻譯後儲存。
+4. `dfc` 類型建立後帶入預設 config（scale 0–10、`control_sample = "CONTROL"`）。可調整：
+   - `scale_min` / `scale_max`：差異程度量表範圍（**必填** `scale_max`）
+   - `scale_labels`：量表兩端標籤，例如 `["無差異", "極大差異"]`
+   - `control_sample`：**盲對照樣品**的內部代碼（**必填**，分析時作為 Dunnett 檢定的基準）
+   - `show_reference_first`：是否先呈現標示對照樣
+5. `tcata` 類型必須設定：
+   - `duration_ms`：評測時長（毫秒，≥1000，**必填**）
+   - `attribute_pool`：屬性清單（**必填**，至少 2 個，每項含 `attribute_id` + `label`）
+   - 選填：`fading`（屬性自動淡出）、`fade_duration_ms`、`randomize_button_layout_per_panelist`（每位平測員隨機排列按鈕）
+
+#### 條件顯示 (show_when)
+
+每個問題可設定 `show_when` 條件，僅在**先前題目的答案**符合條件時才顯示。常搭配 `demographic` 題做問卷分流或資格篩選。
+
+**條件語法**（JSON）：
+
+```json
+{"question_code": "age", "op": "gte", "value": 18}
+```
+
+- 支援運算子：`eq`（等於）、`ne`（不等於）、`gt` / `gte` / `lt` / `lte`（數值比較）、`contains`（包含子字串）、`in`（在清單內）
+- 可用 `and` / `or` 巢狀組合：
+
+```json
+{"and": [
+  {"question_code": "age", "op": "gte", "value": 18},
+  {"or": [
+    {"question_code": "region", "op": "eq", "value": "north"},
+    {"question_code": "region", "op": "eq", "value": "central"}
+  ]}
+]}
+```
+
+**驗證規則**：
+- 建立 / 修改問題時，系統會驗證條件語法（格式錯誤回傳 422）。
+- **鎖定版本時**，系統會檢查 `show_when` 引用的 `question_code` 必須存在，且該題的作答順序（order_no）必須**早於**目前題目，否則無法鎖定。
 
 #### 套用範本
 
@@ -107,6 +147,8 @@
 2. 填入**產品名稱 (Product Name)**，選填**批次代碼 (Lot Code)**。
 3. 填入**內部代碼**與**盲碼**（同上）。
 4. 點擊「**Create & Add**」：系統會同步建立產品 + 樣品紀錄並加入研究。
+
+> **產品去重**：快速建立時若**產品名稱**與目錄中既有產品相同，系統會重用同一個產品（不會重複建立），僅新增一筆樣品（批次）紀錄。
 
 #### 從其他版本複製樣品
 
@@ -153,6 +195,40 @@
 
 填寫後點擊「**Create**」建立部署（狀態為 `scheduled`）。
 
+#### 資格篩選與配額 (Screener)
+
+線上消費者研究常需**篩掉不符資格者**（例如未成年）或**限制各族群名額**（例如男女各 50 名）。建立部署時可在 `config.screener` 設定篩選規則（目前透過 API 設定，`POST /deployments` 的 request body）：
+
+```json
+{
+  "name": "線上消費者調查",
+  "mode": "online",
+  "config": {
+    "screener": {
+      "disqualify_when": {"question_code": "age", "op": "lt", "value": 18},
+      "quotas": [
+        {"name": "male",   "when": {"question_code": "gender", "op": "eq", "value": "M"}, "limit": 50},
+        {"name": "female", "when": {"question_code": "gender", "op": "eq", "value": "F"}, "limit": 50}
+      ]
+    }
+  }
+}
+```
+
+| 欄位 | 說明 |
+|------|------|
+| `disqualify_when` | 條件成立即**取消資格**（語法同 show_when，見 1.2 條件顯示） |
+| `quotas[]` | 配額清單：`name`（唯一名稱）、`when`（歸類條件）、`limit`（名額上限） |
+
+**運作方式**：
+
+1. 平測員每提交一題答案，伺服器即重新評估 screener 規則（與 Runner 端 show_when 使用同一套條件語法，判定結果一致）。
+2. 符合 `disqualify_when` → session 狀態變為 **`screened_out`**，Runner 顯示「不符參與資格」畫面。
+3. 符合某配額條件時，session 佔用該配額一個名額；若名額已滿 → 狀態變為 **`quota_full`**，Runner 顯示「群組名額已滿」畫面。
+4. 兩種終止狀態都會**立即撤銷 session token**（無法繼續作答），且不計入完成數。配額計數使用資料庫鎖序列化，多人同時作答也不會超收。
+
+> **驗證**：建立部署時系統會驗證 screener 語法（配額名稱重複、條件格式錯誤都會回傳 422）。
+
 #### 開啟 / 關閉收集
 
 - 點擊「**Open**」→ 狀態變為 `open`，平測員可使用 access token 開始作答。
@@ -174,6 +250,11 @@ https://your-domain.com/run/?token=<ACCESS_TOKEN>
 - **完成 sessions 數**
 - **進行中 sessions 數**
 - **有效回應數**
+
+設有 screener 的部署，統計 API（`GET /deployments/{id}/stats`）另回傳：
+- **screened_out 數**（被篩掉的 session）
+- **quota_full 數**（因配額滿而終止的 session）
+- **各配額使用狀況**（`claimed / limit`）
 
 ---
 
@@ -250,7 +331,9 @@ https://your-domain.com/run/?token=<ACCESS_TOKEN>
 | Bradley-Terry | `bradley_terry` | rank / preference | `question_code` |
 | 偏好圖譜 | `preference_mapping` | line_scale + hedonic | `qda_question_codes`、`hedonic_question_code`、`model`、`n_components` |
 | TDS 主導性曲線 | `tds_dominance_curves` | TDS 時間序列 | — |
+| TCATA 引用比例曲線 | `tcata_curves` | TCATA 時間序列 | `question_code`、`step_ms`（預設 500）、`alpha` |
 | TI 參數 | `ti_parameters` | TI 時間序列 | — |
+| 對照差異分析 | `dfc` | DFC / DOD | `question_code`、`control_sample`（留空 = 取題目 config）、`alpha` |
 | 文字頻率 | `text_frequency` | free_text | `question_code` |
 
 **MFA blocks 格式**（文字框，每行一個區塊）：
@@ -258,6 +341,8 @@ https://your-domain.com/run/?token=<ACCESS_TOKEN>
 Panel A: sweetness, acidity, bitterness
 Panel B: overall_flavor, aftertaste
 ```
+
+**DFC 分析前提**：研究樣品中須包含一個**盲對照**（內部代碼 = 題目 config 的 `control_sample`，與標示對照同一產品但以盲碼供樣）。分析以盲對照組為基準做 Dunnett 多重比較，`adjusted_difference` = 各樣品均值 − 盲對照均值，可校正供樣 / 安慰劑效應。每組（含盲對照）至少需 2 筆評分。
 
 #### 分析結果視覺化
 
@@ -271,7 +356,9 @@ Panel B: overall_flavor, aftertaste
 | `spider_plot` | SVG 雷達圖（多邊形，每樣品一色） |
 | `pca` | SVG biplot（橘箭頭=屬性 loadings、藍圓=樣品） |
 | `tds_dominance_curves` | SVG 時間序列折線圖（機率臨界線 + 顯著閾線） |
+| `tcata_curves` | SVG 引用比例曲線（時間 × 引用率，可切換樣品，每屬性一色） |
 | `ti_parameters` | SVG TI 均值曲線 + Imax/Tmax/AUC 參數表 |
+| `dfc` | 統計摘要（盲對照、ANOVA p 值）+ 描述統計表 + Dunnett 事後比較表（調整後 p 值、顯著標記） |
 
 ---
 
@@ -299,20 +386,31 @@ Panel B: overall_flavor, aftertaste
 
 **前置條件**：版本 `locked`。
 
-#### CSV 匯出
+#### 原始資料匯出（CSV / Excel）
 
 1. 在「**Exports**」區塊，選擇**部署**（多部署時出現下拉選單）。
-2. 點擊「**Export CSV**」，後台 worker 從 `v_responses_flat` 視圖產生 CSV。
+2. 從格式選單選擇 **CSV** 或 **Excel (.xlsx)**，點擊「**Export**」，後台 worker 從 `v_responses_flat` 視圖產生檔案。
 3. 前端每 2 秒輪詢狀態（`queued` → `running` → `done`）。
 4. 完成後點擊「**Download ↓**」下載。
 
-**CSV 欄位**：`session_id`、`panelist_id`、`sample_code`、`blind_code`、`question_code`、`text_value`、`numeric_value`、`created_at` 等。
+**欄位**：`session_id`、`panelist_id`、`sample_code`、`blind_code`、`question_code`、`text_value`、`numeric_value`、`created_at` 等。
 
-#### PDF / DOCX 報告
+> **XLSX 特點**：保留數值型別（數字欄可直接在 Excel 中計算）、首列粗體並凍結窗格、欄寬自動調整。
 
-1. 點擊「**Export PDF**」或「**Export DOCX**」（格式選單）。
-2. 系統套用組織預設的報告範本（CSS + Header）生成文件。
-3. 同樣透過後台 worker 非同步產生，完成後顯示下載連結。
+#### 報告匯出（PDF / DOCX / PPTX）
+
+各資源支援的匯出格式：
+
+| 資源 | 格式 |
+|------|------|
+| 部署原始資料 (deployment) | CSV、XLSX |
+| 研究版本報告 (study_version) | CSV、XLSX、PDF、DOCX |
+| 分析結果 (analysis) | PDF、DOCX、PPTX |
+
+1. 從格式選單選擇格式後點擊匯出按鈕。
+2. PDF / DOCX 會套用組織預設的報告範本（CSS + Header）。
+3. **PPTX**（分析結果專用）：自動將分析結果轉成投影片 — 標量指標成為關鍵數據表、統計表格自動分頁（每頁 12 列）、巢狀描述統計成為矩陣表；長數列（曲線 / 時間網格）略過並附註（曲線圖請用 PDF 報告）。
+4. 同樣透過後台 worker 非同步產生，完成後顯示下載連結。
 
 ---
 
@@ -560,8 +658,14 @@ h1, h2 { color: #003366; }
 | `line_scale` | 拖曳連續滑桿（含 anchor 標籤與 reference panel） |
 | `cata` | 多選 checkbox（支援 min/max 選取限制） |
 | `jar` | 點擊量表按鈕（中間值標示 JAR 綠色徽章） |
+| `dfc` | 先觀察標示對照樣，再對每個測試樣點擊差異程度量表（0 = 無差異 ~ 最大差異） |
 | `tds` | 點擊屬性按鈕記錄主導性（計時器顯示），完成後點「Finish」 |
+| `tcata` | 隨時點亮 / 熄滅屬性按鈕，使亮起的屬性始終符合當下感受（記錄 check / uncheck 事件流），完成後點「Finish」 |
 | `ti` | 拖曳強度滑桿（10 Hz 取樣記錄），完成後點「Finish」 |
+
+**條件顯示**：設有 `show_when` 的題目僅在先前答案符合條件時出現，不符合則自動跳過。
+
+**篩選終止畫面**：部署設有 screener 時，平測員若被篩掉會看到「根據您的回答，您不符合本次研究的參與資格」；配額滿員則顯示「您所屬的受測者群組名額已滿」。兩者都會結束 session，無法繼續作答。
 
 ### 6.3 語言切換
 
@@ -598,6 +702,12 @@ A：可以。同一個 token 只允許建立一個 session，但平測員可以�
 **Q7：線上部署（online mode）如何讓陌生人參與？**  
 A：使用「公開連結」（`GET /run/deployment-info`），Runner SPA 會先顯示 Consent 畫面，平測員同意後系統自動建立匿名 panelist（user_id=NULL）並開始評測。
 
+**Q8：被 screener 篩掉（screened_out / quota_full）的 session 會影響統計嗎？**  
+A：不會。這些 session 有獨立的終止狀態，不計入完成數，其回應也不會混入分析。部署統計 API 會分開回報 screened_out / quota_full 數量與各配額使用狀況（claimed / limit），方便追蹤招募進度。
+
+**Q9：DFC 分析報「Blind control sample 'X' has no responses」怎麼辦？**  
+A：確認研究樣品中有一個內部代碼與題目 config `control_sample` 一致的**盲對照**樣品，且該樣品已被平測員評分（每組至少 2 筆）。也可以在提交分析時用 `control_sample` 參數直接指定盲對照代碼。
+
 ---
 
-*文件版本：2026-06-08　｜　感官品評平台 v1.0*
+*文件版本：2026-07-11　｜　感官品評平台 v1.1*

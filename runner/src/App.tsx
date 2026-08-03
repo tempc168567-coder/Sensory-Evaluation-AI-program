@@ -38,7 +38,7 @@ interface ActiveSession {
   allServings: Serving[];
 }
 
-type Phase = "loading" | "booth_lookup" | "consent" | "start" | "evaluating" | "complete";
+type Phase = "loading" | "booth_lookup" | "consent" | "start" | "evaluating" | "complete" | "terminated";
 
 // ── Locale context ────────────────────────────────────────────────────────────
 
@@ -154,6 +154,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  const [terminationReason, setTerminationReason] = useState<"screened_out" | "quota_full" | null>(null);
   const [outboxCount, setOutboxCount] = useState(0);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -362,7 +363,14 @@ export default function App() {
       values,
     };
     try {
-      await submitResponse(session.sessionId, session.sessionToken, data);
+      const result = await submitResponse(session.sessionId, session.sessionToken, data);
+      if (result.session_status === "screened_out" || result.session_status === "quota_full") {
+        clearSessionState();
+        setTerminationReason(result.session_status);
+        setPhase("terminated");
+        setLoading(false);
+        return;
+      }
     } catch (err: unknown) {
       if (err instanceof TypeError) {
         await pushOutbox({ type: "response", sessionId: session.sessionId, sessionToken: session.sessionToken, payload: data as unknown as Record<string, unknown>, createdAt: Date.now(), attempts: 0 });
@@ -614,6 +622,24 @@ export default function App() {
     );
   }
 
+  if (phase === "terminated") {
+    return (
+      <LocaleCtx.Provider value={{ locale, setLocale }}>
+        <Shell>
+          <div style={s.card}>
+            <div style={{ fontSize: "2.5rem", margin: "0.5rem 0" }}>🙏</div>
+            <h1 style={s.title}>{t(locale, "thank_you")}</h1>
+            <p style={s.subtitle}>
+              {terminationReason === "quota_full"
+                ? t(locale, "quota_full_message")
+                : t(locale, "screened_out_message")}
+            </p>
+          </div>
+        </Shell>
+      </LocaleCtx.Provider>
+    );
+  }
+
   if (phase === "complete") {
     return (
       <LocaleCtx.Provider value={{ locale, setLocale }}>
@@ -752,6 +778,25 @@ function QuestionRenderer({
           loading={loading}
           error={error}
           onSubmitTimeseries={onSubmitTimeseries ?? (() => {})}
+        />
+      );
+    case "tcata":
+      return (
+        <TcataCapture
+          question={step.question}
+          loading={loading}
+          error={error}
+          onSubmitTimeseries={onSubmitTimeseries ?? (() => {})}
+        />
+      );
+    case "dfc":
+      // Difference-from-control rating reuses the line scale renderer
+      return (
+        <LineScale
+          question={step.question}
+          loading={loading}
+          error={error}
+          onSubmit={onSubmit}
         />
       );
     case "ti":
@@ -1762,6 +1807,121 @@ function TdsCapture({
       {lastLabel && (
         <p style={{ color: "#2563eb", fontSize: "0.85rem", margin: "0 0 0.5rem" }}>
           ▶ <strong>{lastLabel}</strong> is dominant — {points.current.length - 1} events recorded
+        </p>
+      )}
+
+      {error && <p style={s.error}>{error}</p>}
+
+      <button
+        onClick={handleFinish}
+        disabled={loading}
+        style={{ ...s.btnPrimary, background: "#16a34a", marginTop: "0.5rem" }}
+      >
+        {loading ? t(locale, "submitting") : "Finish Evaluation"}
+      </button>
+    </div>
+  );
+}
+
+// ── TCATA (Temporal Check-All-That-Apply) capture ────────────────────────────
+
+function TcataCapture({
+  question,
+  loading,
+  error,
+  onSubmitTimeseries,
+}: {
+  question: RunnerQuestion;
+  loading: boolean;
+  error: string | null;
+  onSubmitTimeseries: (points: TimeseriesPoint[]) => void;
+}) {
+  const { locale } = useLocale();
+  const cfg = question.config as {
+    attribute_pool?: { attribute_id: string; label: string }[];
+    attributes?: TdsAttribute[];
+    duration_ms?: number;
+  };
+
+  const attrs: TdsAttribute[] = cfg.attribute_pool?.length
+    ? cfg.attribute_pool.map((a) => ({ id: a.attribute_id, label: a.label }))
+    : cfg.attributes?.length
+    ? cfg.attributes
+    : question.options.map((o) => ({ id: o.attribute_id ?? o.id, label: o.label }));
+
+  const startTime = useRef<number>(Date.now());
+  const points = useRef<TimeseriesPoint[]>([{ t_ms: 0, event: "start" }]);
+  const [elapsed, setElapsed] = useState(0);
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const iv = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startTime.current) / 1000));
+    }, 500);
+    return () => clearInterval(iv);
+  }, []);
+
+  function toggleAttribute(attr: TdsAttribute) {
+    if (loading) return;
+    const next = !checked[attr.id];
+    points.current.push({
+      t_ms: Date.now() - startTime.current,
+      attribute_id: attr.id,
+      event: next ? "check" : "uncheck",
+    });
+    setChecked((c) => ({ ...c, [attr.id]: next }));
+  }
+
+  function handleFinish() {
+    points.current.push({ t_ms: Date.now() - startTime.current, event: "stop" });
+    onSubmitTimeseries(points.current);
+  }
+
+  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
+  const ss = String(elapsed % 60).padStart(2, "0");
+  const nOn = Object.values(checked).filter(Boolean).length;
+
+  return (
+    <div>
+      <p style={s.stepLabel}>TCATA Evaluation</p>
+      <h2 style={s.questionPrompt}>{question.prompt}</h2>
+
+      <div style={{ fontSize: "2rem", fontWeight: 800, color: "#2563eb", margin: "0.5rem 0 0.25rem", fontVariantNumeric: "tabular-nums" }}>
+        {mm}:{ss}
+      </div>
+
+      <p style={s.instruction}>{t(locale, "tcata_instruction")}</p>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "center", margin: "0.5rem 0 1.25rem" }}>
+        {attrs.map((attr) => {
+          const on = !!checked[attr.id];
+          return (
+            <button
+              key={attr.id}
+              onClick={() => toggleAttribute(attr)}
+              disabled={loading}
+              style={{
+                padding: "0.65rem 1.1rem",
+                borderRadius: 24,
+                border: "2px solid",
+                borderColor: on ? "#2563eb" : "#d1d5db",
+                background: on ? "#2563eb" : "#f9fafb",
+                color: on ? "#ffffff" : "#374151",
+                fontWeight: on ? 700 : 500,
+                fontSize: "0.9rem",
+                cursor: "pointer",
+                transition: "all 0.12s",
+              }}
+            >
+              {on ? "✓ " : ""}{attr.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {nOn > 0 && (
+        <p style={{ color: "#2563eb", fontSize: "0.85rem", margin: "0 0 0.5rem" }}>
+          ▶ {nOn} attribute{nOn !== 1 ? "s" : ""} active — {points.current.length - 1} events recorded
         </p>
       )}
 

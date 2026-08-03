@@ -34,7 +34,7 @@ class Question(Base):
     study_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("study_versions.id"), nullable=False)
     block_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     order_no: Mapped[int] = mapped_column(Integer, nullable=False)
-    type: Mapped[str] = mapped_column(PG_ENUM("triangle", "duo_trio", "tetrad", "paired_comparison", "two_afc", "three_afc", "line_scale", "category", "cata", "rata", "jar", "hedonic_9pt", "hedonic_face", "rank", "tds", "ti", "free_text", "demographic", name="question_type", create_type=False), nullable=False)
+    type: Mapped[str] = mapped_column(PG_ENUM("triangle", "duo_trio", "tetrad", "paired_comparison", "two_afc", "three_afc", "line_scale", "category", "cata", "rata", "jar", "hedonic_9pt", "hedonic_face", "rank", "tds", "ti", "free_text", "demographic", "dfc", "tcata", name="question_type", create_type=False), nullable=False)
     code: Mapped[str | None] = mapped_column(String, nullable=True)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_localized: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)

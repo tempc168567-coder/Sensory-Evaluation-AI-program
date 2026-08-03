@@ -23,16 +23,20 @@ router = APIRouter(prefix="/exports", tags=["Exports"])
 ALLOWED_RESOURCE_TYPES = {"deployment", "study_version", "analysis"}
 
 _RESOURCE_EXPORT_TYPES: dict[str, set[str]] = {
-    "deployment": {"csv"},
-    "study_version": {"csv", "pdf", "docx"},
-    "analysis": {"pdf", "docx"},
+    "deployment": {"csv", "xlsx"},
+    "study_version": {"csv", "xlsx", "pdf", "docx"},
+    "analysis": {"pdf", "docx", "pptx"},
 }
 
-_EXTENSION: dict[str, str] = {"csv": ".csv", "pdf": ".pdf", "docx": ".docx"}
+_EXTENSION: dict[str, str] = {
+    "csv": ".csv", "xlsx": ".xlsx", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx",
+}
 _MEDIA_TYPE: dict[str, str] = {
     "csv": "text/csv",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "pdf": "application/pdf",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 
 

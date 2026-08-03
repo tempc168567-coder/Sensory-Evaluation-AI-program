@@ -17,7 +17,13 @@ from .design_matrix import (
     generate_bibd_matrix, generate_random_qda_matrix,
 )
 from .models import DesignMatrix, Deployment, Question, QuestionOption, StudySample, StudyVersion
-from .question_configs import discrimination_types, validate_question_config
+from .question_configs import (
+    condition_question_codes,
+    discrimination_types,
+    validate_condition,
+    validate_question_config,
+    validate_screener_config,
+)
 from .repository import (
     DesignMatrixRepo,
     DeploymentRepo,
@@ -118,6 +124,23 @@ class StudyVersionService:
                     "msg": f"Discrimination question type '{q.type}' requires a design matrix",
                 })
 
+        # show_when references must point at questions defined earlier in the ballot
+        codes_by_order = {q.code: q.order_no for q in questions if q.code}
+        for q in questions:
+            if not q.show_when:
+                continue
+            for ref in condition_question_codes(q.show_when):
+                if ref not in codes_by_order:
+                    errors.append({
+                        "path": f"question[{q.order_no}].show_when",
+                        "msg": f"show_when references unknown question code '{ref}'",
+                    })
+                elif codes_by_order[ref] >= q.order_no:
+                    errors.append({
+                        "path": f"question[{q.order_no}].show_when",
+                        "msg": f"show_when references '{ref}' which is not answered before this question",
+                    })
+
         return errors
 
 
@@ -147,6 +170,11 @@ class QuestionService:
         payload: QuestionCreate,
     ) -> Question:
         sv = await self._assert_draft(study_id, version_no)
+
+        if payload.show_when is not None:
+            cond_errors = validate_condition(payload.show_when)
+            if cond_errors:
+                raise Validation(errors=[{"path": "show_when", "code": "invalid", "message": e} for e in cond_errors])
 
         q = Question(
             id=uuid4(),
@@ -206,6 +234,10 @@ class QuestionService:
         if payload.order_no is not None:
             q.order_no = payload.order_no
         if "show_when" in payload.model_fields_set:
+            if payload.show_when is not None:
+                cond_errors = validate_condition(payload.show_when)
+                if cond_errors:
+                    raise Validation(errors=[{"path": "show_when", "code": "invalid", "message": e} for e in cond_errors])
             q.show_when = payload.show_when
         return q
 
@@ -427,6 +459,18 @@ class DeploymentService:
         if sv.status != "locked":
             raise Conflict("Can only deploy a locked version")
 
+        existing = await self.dep_repo.list_by_version(sv.id)
+        if any(d.mode == payload.mode and d.status != "closed" for d in existing):
+            raise Conflict(
+                f"An active '{payload.mode}' deployment already exists for this version — close it first"
+            )
+
+        screener = (payload.config or {}).get("screener")
+        if screener is not None:
+            scr_errors = validate_screener_config(screener)
+            if scr_errors:
+                raise Validation(errors=[{"path": "config.screener", "code": "invalid", "message": e} for e in scr_errors])
+
         token = secrets.token_hex(16)
         dep = Deployment(
             id=uuid4(),
@@ -467,3 +511,11 @@ class DeploymentService:
             raise NotFound("Deployment", str(deployment_id))
         dep.status = "closed"
         return dep
+
+    async def delete(self, deployment_id: UUID) -> None:
+        dep = await self.dep_repo.get(deployment_id)
+        if not dep:
+            raise NotFound("Deployment", str(deployment_id))
+        if await self.dep_repo.count_sessions(deployment_id) > 0:
+            raise Conflict("Deployment has sessions and cannot be deleted")
+        await self.dep_repo.delete(dep)

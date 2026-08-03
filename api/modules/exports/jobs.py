@@ -51,8 +51,12 @@ async def _run_export_async(export_id: UUID) -> None:
         try:
             org_id = export["organization_id"]
             rtype, etype = export["resource_type"], export["export_type"]
-            if rtype == "deployment":
+            if rtype == "deployment" and etype == "xlsx":
+                file_path = await _export_deployment_xlsx(export["resource_id"], export_id, db)
+            elif rtype == "deployment":
                 file_path = await _export_deployment_csv(export["resource_id"], export_id, db)
+            elif rtype == "analysis" and etype == "pptx":
+                file_path = await _export_analysis_pptx(export["resource_id"], export_id, db)
             elif rtype == "analysis" and etype == "pdf":
                 file_path = await _export_analysis_pdf(export["resource_id"], export_id, db, org_id)
             elif rtype == "analysis" and etype == "docx":
@@ -63,6 +67,8 @@ async def _run_export_async(export_id: UUID) -> None:
                 file_path = await _export_study_version_docx(export["resource_id"], export_id, db)
             elif rtype == "study_version" and etype == "csv":
                 file_path = await _export_study_version_csv(export["resource_id"], export_id, db)
+            elif rtype == "study_version" and etype == "xlsx":
+                file_path = await _export_study_version_xlsx(export["resource_id"], export_id, db)
             else:
                 raise ValueError(f"Unsupported combination: resource_type='{rtype}' export_type='{etype}'")
 
@@ -425,4 +431,91 @@ async def _export_deployment_csv(
         for row in data:
             writer.writerow({k: (str(v) if v is not None else "") for k, v in row.items()})
 
+    return out_path
+
+
+async def _export_deployment_xlsx(
+    deployment_id: UUID,
+    export_id: UUID,
+    db,
+) -> Path:
+    from .xlsx_export import rows_to_xlsx
+
+    rows = await db.execute(
+        text(
+            "SELECT * FROM v_responses_flat WHERE deployment_id = :dep ORDER BY session_id, question_code, serving_position"
+        ),
+        {"dep": str(deployment_id)},
+    )
+    data = [dict(r) for r in rows.mappings().all()]
+
+    out_path = EXPORT_DIR / f"{export_id}.xlsx"
+    out_path.write_bytes(rows_to_xlsx(data))
+    return out_path
+
+
+async def _export_study_version_xlsx(
+    study_version_id: UUID,
+    export_id: UUID,
+    db,
+) -> Path:
+    from .xlsx_export import rows_to_xlsx
+
+    rows = await db.execute(
+        text(
+            "SELECT * FROM v_responses_flat "
+            "WHERE study_version_id = :svid "
+            "ORDER BY deployment_id, session_id, question_code, serving_position"
+        ),
+        {"svid": str(study_version_id)},
+    )
+    data = [dict(r) for r in rows.mappings().all()]
+
+    out_path = EXPORT_DIR / f"{export_id}.xlsx"
+    out_path.write_bytes(rows_to_xlsx(data))
+    return out_path
+
+
+async def _export_analysis_pptx(
+    analysis_id: UUID,
+    export_id: UUID,
+    db,
+) -> Path:
+    import json as _json
+    from .pptx_report import render_analysis_pptx
+
+    row = await db.execute(
+        text(
+            "SELECT a.method, a.parameters, a.result, a.created_at, "
+            "s.title AS study_title, s.code AS study_code, "
+            "d.name AS deployment_name "
+            "FROM analyses a "
+            "JOIN study_versions sv ON sv.id = a.study_version_id "
+            "JOIN studies s ON s.id = sv.study_id "
+            "LEFT JOIN deployments d ON d.id = a.deployment_id "
+            "WHERE a.id = :id"
+        ),
+        {"id": str(analysis_id)},
+    )
+    analysis = row.mappings().first()
+    if not analysis:
+        raise ValueError(f"Analysis {analysis_id} not found")
+
+    result_data = analysis["result"]
+    if isinstance(result_data, str):
+        result_data = _json.loads(result_data)
+    params_data = analysis["parameters"]
+    if isinstance(params_data, str):
+        params_data = _json.loads(params_data)
+
+    pptx_bytes = render_analysis_pptx(
+        {"method": analysis["method"], "parameters": params_data or {},
+         "result": result_data or {},
+         "created_at": analysis["created_at"].isoformat() if analysis["created_at"] else ""},
+        study_title=analysis["study_title"] or "",
+        study_code=analysis["study_code"] or "",
+        deployment_name=analysis["deployment_name"] or "",
+    )
+    out_path = EXPORT_DIR / f"{export_id}.pptx"
+    out_path.write_bytes(pptx_bytes)
     return out_path

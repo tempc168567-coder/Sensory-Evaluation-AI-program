@@ -19,10 +19,11 @@ CREATE TYPE deployment_status  AS ENUM ('scheduled','open','closed','cancelled')
 CREATE TYPE question_type      AS ENUM (
   'line_scale','category','cata','rata','jar','hedonic_9pt','hedonic_face',
   'rank','tds','ti','free_text','demographic',
-  'triangle','duo_trio','tetrad','paired_comparison','two_afc','three_afc'
+  'triangle','duo_trio','tetrad','paired_comparison','two_afc','three_afc',
+  'dfc','tcata'
 );
 CREATE TYPE design_type        AS ENUM ('williams','balanced_incomplete_block','complete_block','random','custom','triangle','duo_trio','tetrad','paired_comparison','two_afc','three_afc');
-CREATE TYPE session_status     AS ENUM ('not_started','in_progress','completed','abandoned','invalidated');
+CREATE TYPE session_status     AS ENUM ('not_started','in_progress','completed','abandoned','invalidated','screened_out','quota_full');
 CREATE TYPE value_type         AS ENUM ('numeric','integer','text','boolean','json','timeseries_ref');
 CREATE TYPE panel_type         AS ENUM ('descriptive','consumer','expert','screening_pool');
 CREATE TYPE membership_status  AS ENUM ('candidate','in_training','trained','active','suspended','retired');
@@ -31,7 +32,7 @@ CREATE TYPE performance_metric_kind AS ENUM (
 );
 -- schedule_status enum removed — schedule_slots.status is now plain TEXT ('open','booked','cancelled')
 CREATE TYPE notification_channel AS ENUM ('email','sms','push','in_app');
-CREATE TYPE tds_event          AS ENUM ('start','dominant','stop');
+CREATE TYPE tds_event          AS ENUM ('start','dominant','stop','check','uncheck');
 
 -- =============================================================================
 -- 1. Identity & Access
@@ -408,6 +409,17 @@ CREATE TABLE sessions (
 );
 CREATE INDEX idx_sessions_deployment ON sessions(deployment_id, status);
 CREATE INDEX idx_sessions_panelist   ON sessions(panelist_id);
+
+-- One row per (deployment, quota, session): a session claims a quota cell the
+-- first time its screener answers match the quota condition. Counting claims
+-- enforces the quota limit (see deployments.config->'screener'->'quotas').
+CREATE TABLE quota_claims (
+  deployment_id  UUID NOT NULL REFERENCES deployments(id) ON DELETE CASCADE,
+  quota_name     TEXT NOT NULL,
+  session_id     UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (deployment_id, quota_name, session_id)
+);
 
 CREATE TABLE responses (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

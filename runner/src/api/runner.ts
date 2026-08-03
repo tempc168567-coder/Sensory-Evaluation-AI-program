@@ -134,11 +134,13 @@ export function startSession(
   );
 }
 
+export type SubmitSessionStatus = "in_progress" | "screened_out" | "quota_full";
+
 export function submitResponse(
   sessionId: string,
   sessionToken: string,
   data: ResponsePayload,
-): Promise<{ response_id: string; accepted: boolean }> {
+): Promise<{ response_id: string; accepted: boolean; session_status: SubmitSessionStatus }> {
   return runFetch(
     `/run/sessions/${sessionId}/responses`,
     { "X-Session-Token": sessionToken },
@@ -158,7 +160,7 @@ export function submitResponse(
 export interface TimeseriesPoint {
   t_ms: number;
   attribute_id?: string | null;
-  event?: string | null;    // "start" | "dominant" | "stop"  (TDS)
+  event?: string | null;    // "start" | "dominant" | "stop" (TDS); "check" | "uncheck" (TCATA)
   intensity?: number | null; // TI
 }
 

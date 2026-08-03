@@ -229,10 +229,14 @@ async def submit_response(
         svc = RuntimeService(db, redis)
         ctx = await svc.validate_token(x_session_token)
         ctx["_token"] = x_session_token
-        response_id = await svc.submit_response(session_id, payload, ctx)
+        result = await svc.submit_response(session_id, payload, ctx)
 
     await redis.aclose()
-    return ResponseResult(response_id=response_id, accepted=True)
+    return ResponseResult(
+        response_id=result["response_id"],
+        accepted=True,
+        session_status=result["session_status"],
+    )
 
 
 @router.post("/sessions/{session_id}/complete", status_code=200)
@@ -366,8 +370,9 @@ async def upload_timeseries(
         )
 
         has_intensity = any(p.intensity is not None for p in payload.points)
+        has_toggle = any(p.event in ("check", "uncheck") for p in payload.points)
         summary = json.dumps({
-            "type": "ti" if has_intensity else "tds",
+            "type": "ti" if has_intensity else ("tcata" if has_toggle else "tds"),
             "n_points": len(payload.points),
             "duration_ms": payload.duration_ms,
         })

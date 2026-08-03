@@ -220,7 +220,143 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
             "criterion": {"type": "string", "minLength": 1},
         },
     },
+    # Difference from Control / Degree of Difference (QC). Panelist rates how
+    # different each test sample is from the labelled reference; a blind
+    # control among the test samples anchors the analysis baseline.
+    "dfc": {
+        "type": "object",
+        "required": ["scale_max", "control_sample"],
+        "properties": {
+            "scale_min": {"type": "number"},
+            "scale_max": {"type": "number"},
+            "scale_labels": {"type": "array", "items": {"type": "string"}},
+            "control_sample": {"type": "string", "minLength": 1},
+            "show_reference_first": {"type": "boolean"},
+        },
+        "additionalProperties": False,
+    },
+    "tcata": {
+        "type": "object",
+        "required": ["duration_ms", "attribute_pool"],
+        "properties": {
+            "duration_ms": {"type": "integer", "minimum": 1000},
+            "attribute_pool": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                    "type": "object",
+                    "required": ["attribute_id", "label"],
+                    "properties": {
+                        "attribute_id": {"type": "string", "format": "uuid"},
+                        "label": {"type": "string"},
+                    },
+                },
+            },
+            "fading": {"type": "boolean"},
+            "fade_duration_ms": {"type": "integer", "minimum": 100},
+            "randomize_button_layout_per_panelist": {"type": "boolean"},
+        },
+    },
 }
+
+# --------------------------------------------------------------------------
+# show_when / screener condition grammar (shared with the runner evaluator)
+# --------------------------------------------------------------------------
+
+CONDITION_OPS = ("eq", "ne", "gt", "gte", "lt", "lte", "contains", "in")
+
+_CONDITION_SCHEMA: dict[str, Any] = {
+    "$ref": "#/$defs/condition",
+    "$defs": {
+        "condition": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "required": ["question_code", "op", "value"],
+                    "properties": {
+                        "question_code": {"type": "string", "minLength": 1},
+                        "op": {"type": "string", "enum": list(CONDITION_OPS)},
+                        "value": {},
+                    },
+                    "additionalProperties": False,
+                },
+                {
+                    "type": "object",
+                    "required": ["and"],
+                    "properties": {
+                        "and": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/condition"}},
+                    },
+                    "additionalProperties": False,
+                },
+                {
+                    "type": "object",
+                    "required": ["or"],
+                    "properties": {
+                        "or": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/condition"}},
+                    },
+                    "additionalProperties": False,
+                },
+            ],
+        },
+    },
+}
+
+
+def validate_condition(cond: dict[str, Any]) -> list[str]:
+    """Validate a show_when / screener condition tree. Returns error messages."""
+    validator = jsonschema.Draft202012Validator(_CONDITION_SCHEMA)
+    errors = []
+    for error in sorted(validator.iter_errors(cond), key=str):
+        errors.append(f"{'.'.join(str(p) for p in error.absolute_path) or 'root'}: {error.message}")
+    return errors
+
+
+_SCREENER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "disqualify_when": {"$ref": "#/$defs/condition"},
+        "quotas": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name", "when", "limit"],
+                "properties": {
+                    "name": {"type": "string", "minLength": 1},
+                    "when": {"$ref": "#/$defs/condition"},
+                    "limit": {"type": "integer", "minimum": 1},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    "additionalProperties": False,
+    "$defs": _CONDITION_SCHEMA["$defs"],
+}
+
+
+def validate_screener_config(screener: dict[str, Any]) -> list[str]:
+    """Validate deployments.config->'screener'. Returns error messages."""
+    validator = jsonschema.Draft202012Validator(_SCREENER_SCHEMA)
+    errors = []
+    for error in sorted(validator.iter_errors(screener), key=str):
+        errors.append(f"{'.'.join(str(p) for p in error.absolute_path) or 'root'}: {error.message}")
+    names = [q.get("name") for q in screener.get("quotas") or [] if isinstance(q, dict)]
+    if len(names) != len(set(names)):
+        errors.append("quotas: quota names must be unique")
+    return errors
+
+
+def condition_question_codes(cond: dict[str, Any]) -> set[str]:
+    """Collect every question_code referenced anywhere in a condition tree."""
+    codes: set[str] = set()
+    if not isinstance(cond, dict):
+        return codes
+    if "question_code" in cond:
+        codes.add(str(cond["question_code"]))
+    for branch in ("and", "or"):
+        for sub in cond.get(branch) or []:
+            codes |= condition_question_codes(sub)
+    return codes
 
 
 def validate_question_config(question_type: str, config: dict[str, Any]) -> list[str]:

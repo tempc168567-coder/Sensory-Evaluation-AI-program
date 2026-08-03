@@ -40,6 +40,9 @@ const T: Record<Locale, Record<string, string>> = {
     selected_feedback: "Selected: {val} — {label}",
     type_here: "Type your answer here…",
     unsupported_type: "Question type \"{type}\" is not yet supported in this runner.",
+    screened_out_message: "Based on your answers, you are not eligible for this study. Thank you for your time!",
+    quota_full_message: "The participant group you belong to is already full for this study. Thank you for your time!",
+    tcata_instruction: "Tap attributes on and off so the highlighted ones always describe what you perceive right now.",
   },
   "zh-TW": {
     loading: "載入中…",
@@ -71,6 +74,9 @@ const T: Record<Locale, Record<string, string>> = {
     selected_feedback: "已選擇：{val} — {label}",
     type_here: "請在此輸入您的答案…",
     unsupported_type: "此執行器尚不支援問題類型「{type}」。",
+    screened_out_message: "根據您的回答，您不符合本次研究的參與資格。感謝您撥冗參與！",
+    quota_full_message: "您所屬的受測者群組名額已滿。感謝您撥冗參與！",
+    tcata_instruction: "請隨時點選或取消屬性，使亮起的屬性始終符合您當下的感受。",
   },
   fr: {
     loading: "Chargement de l'étude…",
