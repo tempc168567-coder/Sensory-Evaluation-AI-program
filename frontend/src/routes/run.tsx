@@ -10,6 +10,7 @@ import {
   type SessionStartResponse,
 } from "../api/runner";
 import { bi } from "../lib/i18n";
+import { mac } from "../styles/macos";
 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
@@ -217,8 +218,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 function ErrorCard({ message }: { message: string }) {
   return (
     <div style={s.card}>
-      <h2 style={{ color: "#dc2626", marginBottom: "0.5rem" }}>{bi("runner_error")}</h2>
-      <p style={{ color: "#6b7280" }}>{message}</p>
+      <h2 style={{ color: mac.color.red, marginBottom: "0.5rem" }}>{bi("runner_error")}</h2>
+      <p style={{ color: mac.color.secondaryLabel }}>{message}</p>
     </div>
   );
 }
@@ -228,19 +229,20 @@ function ErrorCard({ message }: { message: string }) {
 const s = {
   shell: {
     minHeight: "100vh",
-    background: "#f8fafc",
+    background: `linear-gradient(160deg, #eef0f3 0%, ${mac.color.deskBg} 100%)`,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     padding: "1.5rem",
+    fontFamily: mac.font.system,
   },
   card: {
-    background: "#fff",
-    borderRadius: 16,
+    background: mac.color.windowBg,
+    borderRadius: mac.radius.window,
     padding: "2.5rem 2rem",
     width: "100%",
     maxWidth: 480,
-    boxShadow: "0 4px 24px rgba(0,0,0,0.09)",
+    boxShadow: mac.shadow.window,
     textAlign: "center" as const,
   },
   logo: {
@@ -248,18 +250,18 @@ const s = {
     fontWeight: 700,
     letterSpacing: "0.1em",
     textTransform: "uppercase" as const,
-    color: "#9ca3af",
+    color: mac.color.tertiaryLabel,
     marginBottom: "1.5rem",
   },
   title: {
     margin: "0 0 0.5rem",
-    fontSize: "1.75rem",
+    fontSize: "1.65rem",
     fontWeight: 700,
-    color: "#111827",
+    color: mac.color.label,
   },
   subtitle: {
     margin: "0 0 1.5rem",
-    color: "#6b7280",
+    color: mac.color.secondaryLabel,
     fontSize: "0.95rem",
     lineHeight: 1.5,
   },
@@ -269,17 +271,17 @@ const s = {
     fontWeight: 700,
     letterSpacing: "0.08em",
     textTransform: "uppercase" as const,
-    color: "#2563eb",
+    color: mac.color.accent,
   },
   questionPrompt: {
     margin: "0 0 0.5rem",
-    fontSize: "1.25rem",
+    fontSize: "1.2rem",
     fontWeight: 700,
-    color: "#111827",
+    color: mac.color.label,
   },
   instruction: {
     margin: "0 0 2rem",
-    color: "#6b7280",
+    color: mac.color.secondaryLabel,
     fontSize: "0.9rem",
     lineHeight: 1.6,
   },
@@ -304,15 +306,15 @@ const s = {
     gap: 4,
   },
   cupIdle: {
-    background: "#f3f4f6",
-    borderColor: "#d1d5db",
-    color: "#374151",
+    background: mac.color.controlFill,
+    borderColor: mac.color.controlBorder,
+    color: mac.color.label,
   },
   cupSelected: {
-    background: "#2563eb",
-    borderColor: "#1d4ed8",
+    background: mac.color.accent,
+    borderColor: mac.color.accent,
     color: "#fff",
-    boxShadow: "0 0 0 4px rgba(37,99,235,0.2)",
+    boxShadow: "0 0 0 4px rgba(0,122,255,0.2)",
   },
   cupLabel: {
     fontSize: "0.65rem",
@@ -324,18 +326,18 @@ const s = {
   cupCode: {
     fontSize: "1.6rem",
     fontWeight: 800,
-    fontFamily: "monospace",
+    fontFamily: mac.font.mono,
     lineHeight: 1,
   },
   confirmRow: {
-    background: "#eff6ff",
-    borderRadius: 10,
+    background: mac.color.accentSoft,
+    borderRadius: mac.radius.control + 3,
     padding: "1rem 1.25rem",
     marginBottom: "1rem",
   },
   confirmText: {
     margin: "0 0 0.75rem",
-    color: "#1e40af",
+    color: mac.color.accent,
     fontSize: "0.9rem",
   },
   form: {
@@ -350,27 +352,27 @@ const s = {
     gap: "0.3rem",
     fontSize: "0.875rem",
     fontWeight: 500,
-    color: "#374151",
+    color: mac.color.label,
   },
   input: {
     padding: "0.6rem 0.75rem",
-    border: "1px solid #d1d5db",
-    borderRadius: 8,
+    border: `1px solid ${mac.color.controlBorder}`,
+    borderRadius: mac.radius.control,
     fontSize: "1rem",
     fontFamily: "inherit",
     outline: "none",
   },
   error: {
-    color: "#dc2626",
+    color: mac.color.red,
     fontSize: "0.875rem",
     margin: 0,
   },
   btnPrimary: {
     padding: "0.75rem",
-    background: "#2563eb",
+    background: mac.color.accent,
     color: "#fff",
     border: "none",
-    borderRadius: 8,
+    borderRadius: mac.radius.control,
     fontSize: "1rem",
     fontWeight: 600,
     cursor: "pointer",
@@ -378,10 +380,10 @@ const s = {
   },
   btnConfirm: {
     padding: "0.65rem 2rem",
-    background: "#16a34a",
+    background: mac.color.green,
     color: "#fff",
     border: "none",
-    borderRadius: 8,
+    borderRadius: mac.radius.control,
     fontSize: "0.95rem",
     fontWeight: 600,
     cursor: "pointer",
@@ -390,8 +392,8 @@ const s = {
     width: 72,
     height: 72,
     borderRadius: "50%",
-    background: "#dcfce7",
-    color: "#16a34a",
+    background: mac.color.greenSoft,
+    color: mac.color.green,
     fontSize: "2rem",
     fontWeight: 700,
     display: "flex",

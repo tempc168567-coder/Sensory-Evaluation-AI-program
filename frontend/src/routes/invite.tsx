@@ -3,6 +3,7 @@ import { useState } from "react";
 import { rootRoute } from "./__root";
 import { acceptInvite } from "../api/editor";
 import { bi } from "../lib/i18n";
+import { mac } from "../styles/macos";
 
 export const inviteRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -118,27 +119,28 @@ function InvitePage() {
 const s: Record<string, React.CSSProperties> = {
   page: {
     minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-    background: "#f8fafc", fontFamily: "system-ui,sans-serif", padding: "1rem",
+    background: `linear-gradient(160deg, #eef0f3 0%, ${mac.color.deskBg} 100%)`,
+    fontFamily: mac.font.system, padding: "1rem",
   },
   card: {
-    background: "#fff", borderRadius: "12px", padding: "2.5rem",
-    boxShadow: "0 4px 24px rgba(0,0,0,0.10)", width: "100%", maxWidth: "420px",
+    background: mac.color.windowBg, borderRadius: mac.radius.window, padding: "2.5rem",
+    boxShadow: mac.shadow.window, width: "100%", maxWidth: "420px",
   },
   logo: { marginBottom: "1.5rem" },
-  logoText: { fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" as const, color: "#2563eb" },
-  title: { margin: "0 0 0.5rem", fontSize: "1.375rem", fontWeight: 700, color: "#111827" },
-  subtitle: { margin: "0 0 1.75rem", fontSize: "0.875rem", color: "#6b7280", lineHeight: 1.5 },
+  logoText: { fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" as const, color: mac.color.accent },
+  title: { margin: "0 0 0.5rem", fontSize: "1.3rem", fontWeight: 700, color: mac.color.label },
+  subtitle: { margin: "0 0 1.75rem", fontSize: "0.875rem", color: mac.color.secondaryLabel, lineHeight: 1.5 },
   form: { display: "flex", flexDirection: "column" as const, gap: "1rem" },
   field: { display: "flex", flexDirection: "column" as const, gap: "0.375rem" },
-  label: { fontSize: "0.813rem", fontWeight: 500, color: "#374151" },
+  label: { fontSize: "0.813rem", fontWeight: 500, color: mac.color.label },
   input: {
-    border: "1px solid #d1d5db", borderRadius: "6px", padding: "0.625rem 0.75rem",
-    fontSize: "0.875rem", outline: "none", width: "100%", boxSizing: "border-box" as const,
+    border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control, padding: "0.625rem 0.75rem",
+    fontSize: "0.875rem", outline: "none", width: "100%", boxSizing: "border-box" as const, fontFamily: "inherit",
   },
   btnPrimary: {
-    marginTop: "0.5rem", background: "#2563eb", color: "#fff", border: "none",
-    borderRadius: "8px", padding: "0.75rem", fontSize: "0.9375rem", fontWeight: 700,
+    marginTop: "0.5rem", background: mac.color.accent, color: "#fff", border: "none",
+    borderRadius: mac.radius.control, padding: "0.75rem", fontSize: "0.9375rem", fontWeight: 700,
     cursor: "pointer", width: "100%",
   },
-  error: { color: "#ef4444", fontSize: "0.875rem", margin: 0 },
+  error: { color: mac.color.red, fontSize: "0.875rem", margin: 0 },
 };

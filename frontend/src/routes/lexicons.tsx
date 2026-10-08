@@ -1,4 +1,4 @@
-import { createRoute, useNavigate } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { authenticatedRoute } from "./_authenticated";
@@ -10,6 +10,8 @@ import {
   type LexiconPublic,
 } from "../api/lexicons";
 import { bi } from "../lib/i18n";
+import { AppShell } from "../components/AppShell";
+import { mac } from "../styles/macos";
 
 export const lexiconsRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -20,16 +22,10 @@ export const lexiconsRoute = createRoute({
 type Tab = "lexicons" | "attributes";
 
 function LexiconsPage() {
-  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("lexicons");
 
   return (
-    <div style={s.page}>
-      <header style={s.header}>
-        <button onClick={() => navigate({ to: "/studies" })} style={s.backBtn}>← {bi("studies")}</button>
-        <h1 style={s.h1}>{bi("lexicons")}</h1>
-      </header>
-
+    <AppShell active="lexicons" title={bi("nav_lexicons")}>
       <div style={s.tabs}>
         {(["lexicons", "attributes"] as Tab[]).map((t) => (
           <button
@@ -44,7 +40,7 @@ function LexiconsPage() {
 
       {tab === "lexicons" && <LexiconsTab />}
       {tab === "attributes" && <AttributesTab />}
-    </div>
+    </AppShell>
   );
 }
 
@@ -510,30 +506,29 @@ function EditAttributeForm({ attr, onDone }: { attr: AttributePublic; onDone: ()
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const s = {
-  page: { maxWidth: 960, margin: "0 auto", padding: "2rem 1.5rem", fontFamily: "system-ui, sans-serif" },
-  header: { display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1.5rem" },
-  h1: { margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "#111827" },
-  backBtn: { background: "none", border: "1px solid #d1d5db", borderRadius: 6, padding: "0.35rem 0.75rem", fontSize: "0.875rem", cursor: "pointer", color: "#374151" },
-  tabs: { display: "flex", gap: 0, marginBottom: "1.25rem", borderBottom: "2px solid #e5e7eb" },
-  tabBtn: { padding: "0.5rem 1.25rem", border: "none", borderBottom: "2px solid transparent", marginBottom: -2, background: "transparent", fontSize: "0.9rem", fontWeight: 500, color: "#6b7280", cursor: "pointer" },
-  tabActive: { color: "#2563eb", borderBottomColor: "#2563eb" },
-  card: { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: "1.25rem 1.5rem" },
-  cardTitle: { margin: "0 0 0.5rem", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.05em", color: "#6b7280" },
+  tabs: {
+    display: "flex", gap: 4, background: mac.color.controlFill,
+    borderRadius: mac.radius.control + 2, padding: 3, marginBottom: "1.25rem", width: "fit-content",
+  },
+  tabBtn: { padding: "0.4rem 1rem", border: "none", borderRadius: mac.radius.control, background: "transparent", fontSize: "0.85rem", fontWeight: 500, color: mac.color.secondaryLabel, cursor: "pointer" },
+  tabActive: { color: mac.color.label, background: mac.color.windowBg, fontWeight: 600, boxShadow: mac.shadow.card },
+  card: { background: mac.color.windowBg, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.card, padding: "1.25rem 1.5rem", boxShadow: mac.shadow.card },
+  cardTitle: { margin: "0 0 0.5rem", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.05em", color: mac.color.tertiaryLabel },
   toolbar: { display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem", flexWrap: "wrap" as const },
-  input: { padding: "0.45rem 0.75rem", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.875rem", fontFamily: "inherit", outline: "none" },
-  label: { display: "flex", flexDirection: "column" as const, gap: "0.3rem", fontSize: "0.875rem", fontWeight: 500, color: "#374151" },
-  badge: { background: "#f3f4f6", color: "#374151", padding: "0.15rem 0.5rem", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" as const },
-  publishedBadge: { background: "#dcfce7", color: "#15803d" },
-  lexCard: { border: "1px solid #e5e7eb", borderRadius: 8, padding: "0.875rem 1rem", marginBottom: "0.75rem" },
-  detailPanel: { marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid #f3f4f6" },
-  attrRow: { display: "flex", alignItems: "center", gap: 8, padding: "0.45rem 0.25rem", borderBottom: "1px solid #f9fafb" },
-  candidateList: { border: "1px solid #e5e7eb", borderRadius: 6, overflow: "hidden" },
-  candidateRow: { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "0.45rem 0.75rem", background: "transparent", border: "none", borderBottom: "1px solid #f9fafb", cursor: "pointer", textAlign: "left" as const },
-  createForm: { background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 8, padding: "1rem", marginBottom: "1rem", display: "flex", flexDirection: "column" as const, gap: "0.75rem" },
+  input: { padding: "0.45rem 0.75rem", border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control, fontSize: "0.875rem", fontFamily: "inherit", outline: "none" },
+  label: { display: "flex", flexDirection: "column" as const, gap: "0.3rem", fontSize: "0.875rem", fontWeight: 500, color: mac.color.label },
+  badge: { background: mac.color.controlFill, color: mac.color.label, padding: "0.15rem 0.5rem", borderRadius: mac.radius.pill, fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" as const },
+  publishedBadge: { background: mac.color.greenSoft, color: "#067a3a" },
+  lexCard: { border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.control + 1, padding: "0.875rem 1rem", marginBottom: "0.75rem" },
+  detailPanel: { marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: `1px solid ${mac.color.hairline}` },
+  attrRow: { display: "flex", alignItems: "center", gap: 8, padding: "0.45rem 0.25rem", borderBottom: `1px solid ${mac.color.hairline}` },
+  candidateList: { border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.control, overflow: "hidden" },
+  candidateRow: { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "0.45rem 0.75rem", background: "transparent", border: "none", borderBottom: `1px solid ${mac.color.hairline}`, cursor: "pointer", textAlign: "left" as const },
+  createForm: { background: mac.color.controlFill, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.control + 1, padding: "1rem", marginBottom: "1rem", display: "flex", flexDirection: "column" as const, gap: "0.75rem" },
   formGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" },
-  chevron: { color: "#9ca3af", fontSize: "0.7rem", flexShrink: 0 },
-  muted: { color: "#9ca3af", fontSize: "0.875rem", margin: "0.15rem 0" },
-  btnPrimary: { padding: "0.5rem 1.25rem", background: "#2563eb", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.875rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" as const },
-  btnGhost: { padding: "0.45rem 0.75rem", background: "transparent", color: "#374151", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.875rem", cursor: "pointer" },
-  btnRemove: { padding: "0.1rem 0.45rem", background: "transparent", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 4, fontSize: "0.875rem", cursor: "pointer", flexShrink: 0 },
+  chevron: { color: mac.color.tertiaryLabel, fontSize: "0.7rem", flexShrink: 0 },
+  muted: { color: mac.color.tertiaryLabel, fontSize: "0.875rem", margin: "0.15rem 0" },
+  btnPrimary: { padding: "0.5rem 1.25rem", background: mac.color.accent, color: "#fff", border: "none", borderRadius: mac.radius.control, fontSize: "0.875rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" as const },
+  btnGhost: { padding: "0.45rem 0.75rem", background: "transparent", color: mac.color.label, border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control, fontSize: "0.875rem", cursor: "pointer" },
+  btnRemove: { padding: "0.1rem 0.45rem", background: "transparent", color: mac.color.red, border: "1px solid rgba(255,59,48,0.4)", borderRadius: 4, fontSize: "0.875rem", cursor: "pointer", flexShrink: 0 },
 } as const;

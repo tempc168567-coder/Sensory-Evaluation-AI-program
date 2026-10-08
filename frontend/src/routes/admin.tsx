@@ -12,6 +12,8 @@ import {
   type AuditLogEntry,
 } from "../api/editor";
 import { bi, zh } from "../lib/i18n";
+import { AppShell } from "../components/AppShell";
+import { mac } from "../styles/macos";
 
 export const adminRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -22,29 +24,20 @@ export const adminRoute = createRoute({
 type Tab = "members" | "invitations" | "stats" | "settings" | "audit";
 
 function AdminPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("members");
 
   if (user?.role !== "admin") {
     return (
-      <div style={s.page}>
+      <AppShell active="admin" title={bi("nav_admin")}>
         <p style={s.error}>{bi("unauthorized")}</p>
-        <Link to="/studies" style={{ color: "#2563eb" }}>← {bi("back")} to {bi("studies")}</Link>
-      </div>
+        <Link to="/studies" style={{ color: mac.color.accent }}>← {bi("back")} to {bi("studies")}</Link>
+      </AppShell>
     );
   }
 
   return (
-    <div style={s.page}>
-      <header style={s.header}>
-        <h1 style={s.h1}>{bi("nav_admin")} Console</h1>
-        <div style={s.headerRight}>
-          <span style={s.userLabel}>{user?.email}</span>
-          <Link to="/studies" style={s.navLink}>{bi("studies")}</Link>
-          <button onClick={logout} style={s.btnGhost}>{bi("sign_out")}</button>
-        </div>
-      </header>
-
+    <AppShell active="admin" title={`${bi("nav_admin")} Console`}>
       <div style={s.tabs}>
         {(["members", "invitations", "stats", "settings", "audit"] as Tab[]).map((t) => (
           <button
@@ -64,7 +57,7 @@ function AdminPage() {
         {tab === "settings" && <SettingsTab />}
         {tab === "audit" && <AuditTab />}
       </main>
-    </div>
+    </AppShell>
   );
 }
 
@@ -524,63 +517,52 @@ function AuditTab() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const s: Record<string, React.CSSProperties> = {
-  page: { minHeight: "100vh", background: "#f8fafc", fontFamily: "system-ui,sans-serif" },
-  header: {
-    display: "flex", alignItems: "center", justifyContent: "space-between",
-    padding: "0 2rem", height: "56px", background: "#fff",
-    borderBottom: "1px solid #e5e7eb", position: "sticky", top: 0, zIndex: 10,
-  },
-  h1: { margin: 0, fontSize: "1.125rem", fontWeight: 700, color: "#111827" },
-  headerRight: { display: "flex", alignItems: "center", gap: "0.75rem" },
-  userLabel: { fontSize: "0.813rem", color: "#6b7280" },
-  navLink: { fontSize: "0.875rem", color: "#2563eb", textDecoration: "none" },
   btnGhost: {
     background: "none", border: "none", cursor: "pointer",
-    fontSize: "0.875rem", color: "#374151", padding: "0.25rem 0.5rem",
+    fontSize: "0.82rem", color: mac.color.label, padding: "0.25rem 0.5rem",
   },
   btnPrimary: {
-    background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px",
-    padding: "0.5rem 1.25rem", cursor: "pointer", fontSize: "0.875rem", fontWeight: 600,
+    background: mac.color.accent, color: "#fff", border: "none", borderRadius: mac.radius.control,
+    padding: "0.5rem 1.25rem", cursor: "pointer", fontSize: "0.82rem", fontWeight: 600,
     whiteSpace: "nowrap" as const,
   },
   btnDanger: {
-    background: "none", border: "1px solid #ef4444", borderRadius: "4px",
-    color: "#ef4444", cursor: "pointer", fontSize: "0.75rem", padding: "2px 8px",
+    background: "none", border: `1px solid ${mac.color.red}`, borderRadius: "4px",
+    color: mac.color.red, cursor: "pointer", fontSize: "0.75rem", padding: "2px 8px",
   },
   tabs: {
-    display: "flex", gap: "0", borderBottom: "1px solid #e5e7eb",
-    background: "#fff", padding: "0 2rem",
+    display: "flex", gap: 4, background: mac.color.controlFill,
+    borderRadius: mac.radius.control + 2, padding: 3, marginBottom: "1.5rem", width: "fit-content",
   },
   tabBtn: {
-    padding: "0.75rem 1.25rem", background: "none", border: "none",
-    borderBottom: "2px solid transparent", cursor: "pointer",
-    fontSize: "0.875rem", color: "#6b7280",
+    padding: "0.4rem 1rem", background: "none", border: "none", borderRadius: mac.radius.control,
+    cursor: "pointer", fontSize: "0.82rem", color: mac.color.secondaryLabel, fontWeight: 500,
   },
-  tabActive: { color: "#2563eb", borderBottom: "2px solid #2563eb", fontWeight: 600 },
-  main: { padding: "2rem", maxWidth: "1100px", margin: "0 auto" },
-  sectionTitle: { fontSize: "1rem", fontWeight: 700, color: "#111827", margin: "0 0 1rem" },
-  table: { width: "100%", borderCollapse: "collapse", background: "#fff", borderRadius: "8px", overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" },
-  th: { background: "#f9fafb", padding: "0.625rem 1rem", textAlign: "left" as const, fontSize: "0.75rem", fontWeight: 600, color: "#374151", borderBottom: "1px solid #e5e7eb" },
-  tr: { borderBottom: "1px solid #f3f4f6" },
-  td: { padding: "0.625rem 1rem", fontSize: "0.875rem", color: "#111827" },
-  select: { border: "1px solid #d1d5db", borderRadius: "4px", padding: "0.25rem 0.5rem", fontSize: "0.813rem" },
-  input: { flex: 1, border: "1px solid #d1d5db", borderRadius: "6px", padding: "0.5rem 0.75rem", fontSize: "0.875rem" },
+  tabActive: { color: mac.color.label, background: mac.color.windowBg, fontWeight: 600, boxShadow: mac.shadow.card },
+  main: { maxWidth: "1100px" },
+  sectionTitle: { fontSize: "0.95rem", fontWeight: 700, color: mac.color.label, margin: "0 0 1rem" },
+  table: { width: "100%", borderCollapse: "collapse", background: mac.color.windowBg, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.card, overflow: "hidden" },
+  th: { background: mac.color.controlFill, padding: "0.625rem 1rem", textAlign: "left" as const, fontSize: "0.72rem", fontWeight: 600, color: mac.color.secondaryLabel, borderBottom: `1px solid ${mac.color.hairline}` },
+  tr: { borderBottom: `1px solid ${mac.color.hairline}` },
+  td: { padding: "0.625rem 1rem", fontSize: "0.85rem", color: mac.color.label },
+  select: { border: `1px solid ${mac.color.controlBorder}`, borderRadius: "4px", padding: "0.25rem 0.5rem", fontSize: "0.813rem" },
+  input: { flex: 1, border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control, padding: "0.5rem 0.75rem", fontSize: "0.875rem" },
   formRow: { display: "flex", gap: "0.75rem", alignItems: "center" },
-  label: { display: "block", marginBottom: "0.375rem", fontSize: "0.813rem", fontWeight: 500, color: "#374151" },
-  card: { background: "#fff", borderRadius: "8px", padding: "1.5rem", boxShadow: "0 1px 3px rgba(0,0,0,0.08)", maxWidth: "480px" },
-  badgeGreen: { display: "inline-block", background: "#d1fae5", color: "#065f46", borderRadius: "9999px", padding: "1px 8px", fontSize: "0.75rem", fontWeight: 500 },
-  badgeGray: { display: "inline-block", background: "#f3f4f6", color: "#6b7280", borderRadius: "9999px", padding: "1px 8px", fontSize: "0.75rem", fontWeight: 500 },
-  muted: { color: "#9ca3af", fontSize: "0.875rem" },
-  error: { color: "#ef4444", fontSize: "0.875rem", margin: "0.5rem 0" },
-  success: { color: "#059669", fontSize: "0.875rem", margin: "0.5rem 0" },
+  label: { display: "block", marginBottom: "0.375rem", fontSize: "0.813rem", fontWeight: 500, color: mac.color.secondaryLabel },
+  card: { background: mac.color.windowBg, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.card, padding: "1.5rem", boxShadow: mac.shadow.card, maxWidth: "480px" },
+  badgeGreen: { display: "inline-block", background: mac.color.greenSoft, color: "#067a3a", borderRadius: mac.radius.pill, padding: "1px 8px", fontSize: "0.75rem", fontWeight: 500 },
+  badgeGray: { display: "inline-block", background: mac.color.controlFill, color: mac.color.secondaryLabel, borderRadius: mac.radius.pill, padding: "1px 8px", fontSize: "0.75rem", fontWeight: 500 },
+  muted: { color: mac.color.tertiaryLabel, fontSize: "0.875rem" },
+  error: { color: mac.color.red, fontSize: "0.875rem", margin: "0.5rem 0" },
+  success: { color: "#067a3a", fontSize: "0.875rem", margin: "0.5rem 0" },
   statGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "1rem", marginBottom: "1.5rem" },
-  statCard: { background: "#fff", borderRadius: "8px", padding: "1.25rem", boxShadow: "0 1px 3px rgba(0,0,0,0.08)", textAlign: "center" as const },
-  statValue: { fontSize: "1.75rem", fontWeight: 700, color: "#2563eb" },
-  statLabel: { fontSize: "0.75rem", color: "#6b7280", marginTop: "0.25rem" },
-  chartWrap: { display: "flex", alignItems: "flex-end", gap: "4px", height: "120px", background: "#fff", borderRadius: "8px", padding: "1rem 1rem 2rem", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" },
+  statCard: { background: mac.color.windowBg, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.card, padding: "1.25rem", boxShadow: mac.shadow.card, textAlign: "center" as const },
+  statValue: { fontSize: "1.75rem", fontWeight: 700, color: mac.color.accent },
+  statLabel: { fontSize: "0.75rem", color: mac.color.secondaryLabel, marginTop: "0.25rem" },
+  chartWrap: { display: "flex", alignItems: "flex-end", gap: "4px", height: "120px", background: mac.color.windowBg, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.card, padding: "1rem 1rem 2rem" },
   bar: { flex: 1, display: "flex", flexDirection: "column" as const, alignItems: "center", justifyContent: "flex-end", height: "100%", position: "relative" as const },
-  barFill: { width: "100%", background: "#2563eb", borderRadius: "2px 2px 0 0", minHeight: "2px" },
-  barLabel: { position: "absolute" as const, bottom: "-1.25rem", fontSize: "0.5rem", color: "#9ca3af", whiteSpace: "nowrap" as const },
-  actionBadge: { display: "inline-block", background: "#eff6ff", color: "#1d4ed8", borderRadius: "4px", padding: "1px 6px", fontSize: "0.75rem", fontFamily: "monospace" },
-  diffBadge: { display: "inline-block", background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: "4px", padding: "1px 6px", fontSize: "0.75rem", color: "#374151", maxWidth: "320px", overflow: "hidden" as const, textOverflow: "ellipsis" as const, whiteSpace: "nowrap" as const },
+  barFill: { width: "100%", background: mac.color.accent, borderRadius: "2px 2px 0 0", minHeight: "2px" },
+  barLabel: { position: "absolute" as const, bottom: "-1.25rem", fontSize: "0.5rem", color: mac.color.tertiaryLabel, whiteSpace: "nowrap" as const },
+  actionBadge: { display: "inline-block", background: mac.color.accentSoft, color: mac.color.accent, borderRadius: "4px", padding: "1px 6px", fontSize: "0.75rem", fontFamily: mac.font.mono },
+  diffBadge: { display: "inline-block", background: mac.color.controlFill, border: `1px solid ${mac.color.hairline}`, borderRadius: "4px", padding: "1px 6px", fontSize: "0.75rem", color: mac.color.secondaryLabel, maxWidth: "320px", overflow: "hidden" as const, textOverflow: "ellipsis" as const, whiteSpace: "nowrap" as const },
 };

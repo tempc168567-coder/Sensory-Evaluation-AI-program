@@ -3,6 +3,7 @@ import { useState } from "react";
 import { rootRoute } from "./__root";
 import { useAuth } from "../auth/context";
 import { bi, zh } from "../lib/i18n";
+import { mac } from "../styles/macos";
 
 export const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -76,21 +77,23 @@ const styles = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    background: "#f5f5f5",
+    background: `linear-gradient(160deg, #eef0f3 0%, ${mac.color.deskBg} 100%)`,
+    fontFamily: mac.font.system,
   },
   card: {
-    background: "#fff",
-    borderRadius: 8,
+    background: mac.color.windowBg,
+    borderRadius: mac.radius.window,
     padding: "2.5rem 2rem",
-    boxShadow: "0 2px 12px rgba(0,0,0,0.1)",
+    boxShadow: mac.shadow.window,
     width: "100%",
     maxWidth: 360,
   },
   title: {
     margin: "0 0 1.5rem",
-    fontSize: "1.4rem",
-    fontWeight: 600,
+    fontSize: "1.3rem",
+    fontWeight: 700,
     textAlign: "center" as const,
+    color: mac.color.label,
   },
   form: {
     display: "flex",
@@ -103,27 +106,29 @@ const styles = {
     gap: "0.3rem",
     fontSize: "0.875rem",
     fontWeight: 500,
+    color: mac.color.label,
   },
   input: {
     padding: "0.5rem 0.75rem",
-    border: "1px solid #d1d5db",
-    borderRadius: 6,
+    border: `1px solid ${mac.color.controlBorder}`,
+    borderRadius: mac.radius.control,
     fontSize: "1rem",
     outline: "none",
+    fontFamily: "inherit",
   },
   error: {
-    color: "#dc2626",
+    color: mac.color.red,
     fontSize: "0.875rem",
     margin: 0,
   },
   button: {
     padding: "0.6rem",
-    background: "#2563eb",
+    background: mac.color.accent,
     color: "#fff",
     border: "none",
-    borderRadius: 6,
+    borderRadius: mac.radius.control,
     fontSize: "1rem",
-    fontWeight: 500,
+    fontWeight: 600,
     cursor: "pointer",
     marginTop: "0.5rem",
   },
