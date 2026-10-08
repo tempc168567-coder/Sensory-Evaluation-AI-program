@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from typing import Any
 
-
 # ── SVG chart generators ──────────────────────────────────────────────────────
 
 def _anova_svg(descriptive: dict, max_val: float, width: int = 460, bar_h: int = 22, pad: int = 104) -> str:
@@ -582,7 +581,6 @@ def _render_spider(result: dict) -> str:
 
 
 def _pca_biplot_svg(sample_coords: dict, loadings: dict, explained: list, width: int = 460, height: int = 360) -> str:
-    import math
     pad = 50
     all_x = [c[0] for c in sample_coords.values()] + [c[0] for c in loadings.values()]
     all_y = [c[1] for c in sample_coords.values()] + [c[1] for c in loadings.values()]

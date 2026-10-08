@@ -1,6 +1,7 @@
 """Study CRUD, versioning, questions, and deployment lifecycle tests."""
+from datetime import UTC, datetime, timedelta
+
 import pytest
-from datetime import datetime, timedelta, timezone
 
 
 @pytest.fixture
@@ -186,7 +187,7 @@ class TestDeployments:
         sid, vno = study["id"], version["version_no"]
         await self._locked_version(client, auth, sid, vno, ids)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json={
             "name": "Beta Test",
             "mode": "online",
@@ -206,7 +207,7 @@ class TestDeployments:
     async def _open_deployment(self, client, auth, study_id, version_no, ids, closes_in):
         """Create + open a deployment closing `closes_in` from now; return its dict."""
         await self._locked_version(client, auth, study_id, version_no, ids)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         base = f"/api/v1/studies/{study_id}/versions/{version_no}"
         r = await client.post(f"{base}/deployments", json={
             "name": "Reopen Test", "mode": "online",
@@ -227,7 +228,7 @@ class TestDeployments:
         assert r.status_code == 200
         assert r.json()["status"] == "closed"
 
-        new_close = datetime.now(timezone.utc) + timedelta(days=14)
+        new_close = datetime.now(UTC) + timedelta(days=14)
         r = await client.post(
             f"/api/v1/deployments/{dep['id']}/open",
             json={"closes_at": new_close.isoformat()}, headers=auth,
@@ -252,7 +253,7 @@ class TestDeployments:
 
         await client.post(f"/api/v1/deployments/{dep['id']}/close", headers=auth)
 
-        past = datetime.now(timezone.utc) - timedelta(days=1)
+        past = datetime.now(UTC) - timedelta(days=1)
         r = await client.post(
             f"/api/v1/deployments/{dep['id']}/open",
             json={"closes_at": past.isoformat()}, headers=auth,
@@ -263,7 +264,7 @@ class TestDeployments:
         sid, vno = study["id"], version["version_no"]
         await self._locked_version(client, auth, sid, vno, ids)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json={
             "name": "Delete Me", "mode": "online",
             "opens_at": now.isoformat(),
@@ -279,8 +280,9 @@ class TestDeployments:
         assert r.status_code == 404
 
     async def test_delete_deployment_with_sessions_conflicts(self, client, auth, study, version, ids):
-        from api.core.db import SessionFactory
         from sqlalchemy import text as sql_text
+
+        from api.core.db import SessionFactory
 
         dep = await self._open_deployment(client, auth, study["id"], version["version_no"], ids, timedelta(days=1))
 
@@ -299,7 +301,7 @@ class TestDeployments:
         sid, vno = study["id"], version["version_no"]
         await self._locked_version(client, auth, sid, vno, ids)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         payload = {
             "name": "First", "mode": "online",
             "opens_at": now.isoformat(),
@@ -316,7 +318,7 @@ class TestDeployments:
         sid, vno = study["id"], version["version_no"]
         await self._locked_version(client, auth, sid, vno, ids)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         base_payload = {
             "opens_at": now.isoformat(),
             "closes_at": (now + timedelta(days=7)).isoformat(),
@@ -338,7 +340,7 @@ class TestDeployments:
 
         await client.post(f"/api/v1/deployments/{dep['id']}/close", headers=auth)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         r = await client.post(f"/api/v1/studies/{sid}/versions/{vno}/deployments", json={
             "name": "Next Round", "mode": "online",
             "opens_at": now.isoformat(),

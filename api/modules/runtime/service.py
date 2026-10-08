@@ -1,21 +1,20 @@
 """Runtime service: session lifecycle, serving delivery, response submission."""
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 from redis.asyncio import Redis
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.config import get_settings
 from api.core.errors import Conflict, Forbidden, NotFound, Validation
 
-from .models import Response, ResponseValue, Session, Serving, SessionPlan
+from .models import Response, ResponseValue, Serving, Session, SessionPlan
 from .schemas import ResponseSubmit, SessionStartRequest
 from .screener import eval_condition, extract_scalar
-
 
 _SESSION_TOKEN_PREFIX = "session_token:"
 
@@ -48,7 +47,7 @@ class RuntimeService:
         if dep["status"] != "open":
             from fastapi import HTTPException
             raise HTTPException(status_code=410, detail="Deployment is closed")
-        if dep["closes_at"] < datetime.now(timezone.utc):
+        if dep["closes_at"] < datetime.now(UTC):
             raise HTTPException(status_code=410, detail="Deployment window has expired")
 
         deployment_id = dep["id"]
@@ -79,10 +78,10 @@ class RuntimeService:
             panelist_id=panelist_id,
             session_plan_id=session_plan_id,
             status="in_progress",
-            started_at=datetime.now(timezone.utc),
+            started_at=datetime.now(UTC),
             user_agent=user_agent,
             ip_hash=ip_hash,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         self.db.add(session)
         await self.db.flush()
@@ -96,7 +95,7 @@ class RuntimeService:
             ttl,
             f"{session.id}:{panelist_id}:{deployment_id}:{org_id}",
         )
-        expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
+        expires_at = datetime.now(UTC) + timedelta(seconds=ttl)
 
         # 6. Build questionnaire payload
         questionnaire = await self._build_questionnaire(study_version_id, session_plan_id, payload.locale)
@@ -166,7 +165,7 @@ class RuntimeService:
             session_no=1,
             slot_no=next_slot["slot"],
             correct_blind_code=correct_blind_code,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         self.db.add(sp)
         await self.db.flush()
@@ -295,7 +294,7 @@ class RuntimeService:
             if not srv_row.first():
                 raise Validation(errors=[{"path": "serving_id", "code": "not_found", "message": "serving does not belong to this session"}])
 
-        responded_at = payload.responded_at or datetime.now(timezone.utc)
+        responded_at = payload.responded_at or datetime.now(UTC)
         response = Response(
             id=uuid4(),
             session_id=session_id,
@@ -438,7 +437,7 @@ class RuntimeService:
                 "UPDATE sessions SET status = CAST(:st AS session_status), "
                 "invalidation_reason = :reason, completed_at = :now WHERE id = :sid"
             ),
-            {"st": status, "reason": reason, "now": datetime.now(timezone.utc), "sid": str(session_id)},
+            {"st": status, "reason": reason, "now": datetime.now(UTC), "sid": str(session_id)},
         )
         if token:
             await self.redis.delete(f"{_SESSION_TOKEN_PREFIX}{token}")
@@ -453,7 +452,7 @@ class RuntimeService:
         if sess.status not in ("in_progress", "not_started"):
             raise Conflict(f"Session is {sess.status}")
         sess.status = "completed"
-        sess.completed_at = datetime.now(timezone.utc)
+        sess.completed_at = datetime.now(UTC)
         await self.db.flush()
 
         # Revoke session token

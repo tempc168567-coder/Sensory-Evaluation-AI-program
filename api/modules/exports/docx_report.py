@@ -11,9 +11,7 @@ from typing import Any
 
 from docx import Document  # type: ignore[import]
 from docx.enum.text import WD_ALIGN_PARAGRAPH  # type: ignore[import]
-from docx.oxml.ns import qn  # type: ignore[import]
 from docx.shared import Pt, RGBColor  # type: ignore[import]
-
 
 _METHOD_LABELS: dict[str, str] = {
     "binomial_discrimination": "Binomial Discrimination",
@@ -303,7 +301,7 @@ def render_analysis_docx(
     _add_meta(doc,
               Code=study_code,
               Method=method_label,
-              **({f"Deployment": deployment_name} if deployment_name else {}),
+              **({"Deployment": deployment_name} if deployment_name else {}),
               Generated=created_at)
     doc.add_paragraph()
 

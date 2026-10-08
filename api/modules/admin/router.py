@@ -1,21 +1,20 @@
 """Admin console endpoints — org management, member management, invitations, usage stats."""
 import smtplib
-from datetime import datetime, timezone
+from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
-from sqlalchemy import func, select, text
-
-from api.shared.audit import audit_event
+from sqlalchemy import select, text
 
 from api.core.config import get_settings
 from api.core.db import system_session
 from api.core.deps import AuthContext, require_role
 from api.core.logging import get_logger
 from api.modules.identity.models import Organization, OrganizationMember, User
+from api.shared.audit import audit_event
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 

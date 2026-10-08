@@ -27,13 +27,14 @@ os.environ.update({
 })
 
 from api.core.config import get_settings  # noqa: E402
+
 get_settings.cache_clear()
 
 # ── Standard imports (after env override) ─────────────────────────────────────
-import pytest  # noqa: E402
-from datetime import datetime, timezone  # noqa: E402
+from datetime import UTC, datetime  # noqa: E402
 from uuid import UUID  # noqa: E402
 
+import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
@@ -66,7 +67,7 @@ def _app():
 @pytest.fixture(scope="session", autouse=True)
 async def seed_db():
     """Insert org / user / products / samples / panelists once per test session."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     async with SessionFactory() as db:
         async with db.begin():
@@ -243,7 +244,7 @@ async def build_triangle_deployment(client, auth, ids, mode="online", code="TRI0
     assert r.status_code == 200, r.text
 
     # Deployment
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     r = await client.post(f"{base}/deployments", json={
         "name": "Test Run",
         "mode": mode,

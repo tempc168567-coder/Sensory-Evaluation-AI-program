@@ -11,8 +11,9 @@ from tests.conftest import build_triangle_deployment
 
 
 def _redis_available() -> bool:
-    import redis as sync_redis
     import os
+
+    import redis as sync_redis
     try:
         r = sync_redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/15"))
         r.ping()

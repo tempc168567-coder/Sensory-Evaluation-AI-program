@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 from scipy import stats
 
-
 # ── Cochran's Q test ───────────────────────────────────────────────────────────
 
 def cochran_q_test(

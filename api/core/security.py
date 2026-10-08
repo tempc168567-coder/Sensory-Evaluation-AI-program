@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -26,7 +26,7 @@ def issue_access_token(
 ) -> tuple[str, datetime]:
     settings = get_settings()
     ttl = ttl_seconds or settings.jwt_access_ttl_seconds
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = now + timedelta(seconds=ttl)
     payload = {
         "sub": str(user_id),

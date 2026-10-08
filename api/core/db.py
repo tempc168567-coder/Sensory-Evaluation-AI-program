@@ -16,19 +16,18 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from api.core.config import get_settings
+import api.modules.analytics.models  # noqa: F401, E402
+import api.modules.exports.models  # noqa: F401, E402
+import api.modules.identity.models  # noqa: F401, E402
+import api.modules.panelists.models  # noqa: F401, E402
+import api.modules.runtime.models  # noqa: F401, E402
+import api.modules.studies.models  # noqa: F401, E402
 
 # Import all ORM models so SQLAlchemy metadata is complete regardless of entry point.
 # The worker process imports api.core.db but not api.main, so models must be
 # registered here to avoid NoReferencedTableError on FK resolution.
 import api.shared.stubs  # noqa: F401, E402
-import api.modules.identity.models  # noqa: F401, E402
-import api.modules.studies.models  # noqa: F401, E402
-import api.modules.runtime.models  # noqa: F401, E402
-import api.modules.analytics.models  # noqa: F401, E402
-import api.modules.exports.models  # noqa: F401, E402
-import api.modules.panelists.models  # noqa: F401, E402
-
+from api.core.config import get_settings
 
 _settings = get_settings()
 

@@ -1,5 +1,5 @@
 """Email invitations for online/hybrid deployments."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends
@@ -135,7 +135,7 @@ async def invite_panelists(
             if not pan or not pan["email"]:
                 continue  # skip panelists without email
 
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             inv_id = str(uuid4())
             await db.execute(
                 text("""
@@ -160,6 +160,7 @@ async def invite_panelists(
     if created_ids:
         import redis as sync_redis
         from rq import Queue
+
         from .invitation_jobs import send_invitations
 
         r = sync_redis.from_url(settings.redis_url)

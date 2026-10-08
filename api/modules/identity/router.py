@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -40,7 +40,7 @@ async def accept_invite(payload: AcceptInviteRequest) -> AuthResponse:
             raise HTTPException(status_code=404, detail="Invitation not found")
         if inv["accepted_at"] is not None:
             raise HTTPException(status_code=410, detail="Invitation already used")
-        if inv["expires_at"] < datetime.now(timezone.utc):
+        if inv["expires_at"] < datetime.now(UTC):
             raise HTTPException(status_code=410, detail="Invitation has expired")
 
         # Reuse existing user or create new one
@@ -49,7 +49,7 @@ async def accept_invite(payload: AcceptInviteRequest) -> AuthResponse:
             {"email": inv["email"]},
         )).first()
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if existing:
             user_id = existing[0]
             await db.execute(

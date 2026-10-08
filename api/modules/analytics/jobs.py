@@ -1,6 +1,6 @@
 """RQ job functions for analytics. Each function is enqueued and runs in the worker process."""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -44,7 +44,7 @@ async def _run_analysis_async(analysis_id: UUID) -> None:
             return
 
         analysis.status = "running"
-        analysis.started_at = datetime.now(timezone.utc)
+        analysis.started_at = datetime.now(UTC)
         await db.flush()
 
         try:
@@ -57,13 +57,13 @@ async def _run_analysis_async(analysis_id: UUID) -> None:
             analysis.status = "completed"
             analysis.progress = 1.0
             analysis.result = result
-            analysis.completed_at = datetime.now(timezone.utc)
+            analysis.completed_at = datetime.now(UTC)
             await db.flush()
             log.info("analysis_completed", analysis_id=str(analysis_id), method=analysis.method)
 
             # In-app notification for the submitting user
             from uuid import uuid4 as _uuid4
-            _now = datetime.now(timezone.utc)
+            _now = datetime.now(UTC)
             await db.execute(
                 text(
                     "INSERT INTO notifications "

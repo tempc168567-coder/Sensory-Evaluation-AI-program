@@ -4,7 +4,7 @@ API-level tests (validation) run against the test DB only; the full runtime
 flow tests need Redis and are skipped when it is unavailable (same pattern as
 test_session_flow.py).
 """
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -56,7 +56,7 @@ async def build_consumer_deployment(client, auth, screener=None, code_suffix="")
     r = await client.post(f"{base}/lock", headers=auth)
     assert r.status_code == 200, r.text
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     dep_payload = {
         "name": "Screener Run",
         "mode": "online",
@@ -183,7 +183,7 @@ class TestScreenerConfigValidation:
         r = await client.post(f"{base}/lock", headers=auth)
         assert r.status_code == 200, r.text
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         r = await client.post(f"{base}/deployments", json={
             "name": "Bad Screener", "mode": "online",
             "opens_at": now.isoformat(),

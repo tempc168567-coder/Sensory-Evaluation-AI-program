@@ -1,5 +1,5 @@
 """In-booth scheduler — CRUD + auto-assign for schedule_slots."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends
@@ -137,7 +137,7 @@ async def bulk_create_slots(
             "message": "booths and slot_times must not be empty",
         }])
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with system_session() as db:
         await _verify_deployment(db, deployment_id, auth.org_id)
         for slot_time in payload.slot_times:
@@ -203,12 +203,12 @@ async def update_slot(
                     ),
                     params,
                 )
-            except IntegrityError:
+            except IntegrityError as e:
                 raise Validation(errors=[{
                     "path": "panelist_id",
                     "code": "conflict",
                     "message": "This panelist is already assigned to another slot at the same time.",
-                }])
+                }]) from e
 
         row = await db.execute(
             text(_SLOT_SELECT + "WHERE ss.id = :id"),
@@ -360,14 +360,14 @@ async def generate_slots(
 
     try:
         tz = ZoneInfo(payload.timezone)
-    except (ZoneInfoNotFoundError, KeyError):
-        raise Validation(errors=[{"path": "timezone", "code": "invalid", "message": f"Unknown timezone: {payload.timezone}"}])
+    except (ZoneInfoNotFoundError, KeyError) as e:
+        raise Validation(errors=[{"path": "timezone", "code": "invalid", "message": f"Unknown timezone: {payload.timezone}"}]) from e
 
     try:
         start = date.fromisoformat(payload.start_date)
         end = date.fromisoformat(payload.end_date)
-    except ValueError:
-        raise Validation(errors=[{"path": "start_date", "code": "invalid", "message": "Dates must be YYYY-MM-DD"}])
+    except ValueError as e:
+        raise Validation(errors=[{"path": "start_date", "code": "invalid", "message": "Dates must be YYYY-MM-DD"}]) from e
 
     if end < start:
         raise Validation(errors=[{"path": "end_date", "code": "invalid", "message": "end_date must be >= start_date"}])
@@ -383,13 +383,13 @@ async def generate_slots(
             for t_str in payload.times:
                 try:
                     h, m = (int(x) for x in t_str.split(":"))
-                except (ValueError, AttributeError):
-                    raise Validation(errors=[{"path": "times", "code": "invalid", "message": f"Invalid time format: {t_str}"}])
+                except (ValueError, AttributeError) as e:
+                    raise Validation(errors=[{"path": "times", "code": "invalid", "message": f"Invalid time format: {t_str}"}]) from e
                 local_dt = dt(cursor.year, cursor.month, cursor.day, h, m, tzinfo=tz)
                 slot_datetimes.append(local_dt)
         cursor += timedelta(days=1)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     n_generated = 0
     n_skipped = 0
 

@@ -1,12 +1,13 @@
 """Studies module — full Sprint 1 API surface."""
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, select, text
-from sqlalchemy.dialects.postgresql import ENUM as PG_ENUM, UUID as PG_UUID
+from sqlalchemy.dialects.postgresql import ENUM as PG_ENUM
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -102,7 +103,7 @@ async def create_study(
     payload: StudyCreateRequest,
     auth: AuthContext = Depends(require_role("researcher")),
 ) -> StudyPublic:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     study_id = uuid4()
     study = Study(
         id=study_id,
@@ -128,8 +129,10 @@ async def create_study(
                 created_at=now,
             )
             session.add(sv)
-    except IntegrityError:
-        raise HTTPException(status_code=409, detail=f"代碼 '{payload.code}' 已存在 (Study code already exists)")
+    except IntegrityError as e:
+        raise HTTPException(
+            status_code=409, detail=f"代碼 '{payload.code}' 已存在 (Study code already exists)"
+        ) from e
     return StudyPublic.model_validate(study, from_attributes=True)
 
 
@@ -167,7 +170,7 @@ async def delete_study(
         if not study:
             from api.core.errors import NotFound
             raise NotFound("Study", str(study_id))
-        study.deleted_at = datetime.now(timezone.utc)
+        study.deleted_at = datetime.now(UTC)
 
 
 @router.post("/studies/{study_id}/clone", response_model=StudyPublic, status_code=201)
@@ -198,7 +201,7 @@ async def clone_study(
         )
         source_sv = (await session.execute(sv_stmt)).scalar_one_or_none()
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         new_study_id = uuid4()
         new_sv_id = uuid4()
 

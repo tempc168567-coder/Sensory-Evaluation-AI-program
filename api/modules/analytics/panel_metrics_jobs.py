@@ -1,6 +1,6 @@
 """RQ job: compute per-panelist panel performance metrics and upsert into panel_metrics."""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import text
@@ -88,7 +88,7 @@ async def _compute_and_upsert(db, deployment_id: str, question_code: str, log) -
         if all_scores:
             panel_means[sample] = float(sum(all_scores) / len(all_scores))
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     for panelist_id, pdata in by_panelist.items():
         metrics = compute_panelist_metrics(pdata["samples"], panel_means)

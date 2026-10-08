@@ -7,10 +7,8 @@ and serve through the API's /exports/{id}/download endpoint.)
 import asyncio
 import csv
 import os
-import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -81,7 +79,7 @@ async def _run_export_async(export_id: UUID) -> None:
             else:
                 download_url = f"/api/v1/exports/{export_id}/download"
 
-            expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
+            expires_at = datetime.now(UTC) + timedelta(hours=24)
 
             await db.execute(
                 text(
@@ -91,7 +89,7 @@ async def _run_export_async(export_id: UUID) -> None:
                 {
                     "url": download_url,
                     "exp": expires_at,
-                    "now": datetime.now(timezone.utc),
+                    "now": datetime.now(UTC),
                     "id": str(export_id),
                 },
             )
@@ -180,7 +178,7 @@ async def _export_study_version_pdf(
     org_id=None,
 ) -> Path:
     import json as _json
-    from datetime import datetime, timezone as _tz
+    from datetime import datetime
 
     from .report import html_to_pdf, render_study_report_html
 
@@ -246,7 +244,7 @@ async def _export_study_version_pdf(
         study_code=sv["code"] or "",
         study_method=sv["method"] or "",
         version_no=sv["version_no"],
-        generated_at=datetime.now(_tz.utc).isoformat(),
+        generated_at=datetime.now(UTC).isoformat(),
         questions=questions,
         samples=samples,
         analyses=analyses,
@@ -265,6 +263,7 @@ async def _export_analysis_docx(
     db,
 ) -> Path:
     import json as _json
+
     from .docx_report import render_analysis_docx
 
     row = await db.execute(
@@ -310,7 +309,8 @@ async def _export_study_version_docx(
     db,
 ) -> Path:
     import json as _json
-    from datetime import datetime, timezone as _tz
+    from datetime import datetime
+
     from .docx_report import render_study_report_docx
 
     sv_row = await db.execute(
@@ -366,7 +366,7 @@ async def _export_study_version_docx(
         study_code=sv["code"] or "",
         study_method=sv["method"] or "",
         version_no=sv["version_no"],
-        generated_at=datetime.now(_tz.utc).isoformat(),
+        generated_at=datetime.now(UTC).isoformat(),
         questions=questions,
         samples=samples,
         analyses=analyses,
@@ -482,6 +482,7 @@ async def _export_analysis_pptx(
     db,
 ) -> Path:
     import json as _json
+
     from .pptx_report import render_analysis_pptx
 
     row = await db.execute(

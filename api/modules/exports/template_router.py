@@ -1,5 +1,5 @@
 """Per-organisation PDF report template management."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends
@@ -60,7 +60,7 @@ async def create_template(
     payload: TemplateCreate,
     auth: AuthContext = Depends(require_role("researcher")),
 ) -> TemplatePublic:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     tid = uuid4()
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as db:
         if payload.is_default:

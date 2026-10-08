@@ -1,5 +1,5 @@
 """Panels API — panel groups and membership management."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends
@@ -68,7 +68,7 @@ async def create_panel(
         raise Validation(errors=[{"path": "type", "code": "invalid", "message": f"type must be one of {sorted(_PANEL_TYPES)}"}])
 
     panel_id = uuid4()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with system_session() as db:
         await db.execute(
             text(
@@ -150,7 +150,7 @@ async def add_member(
             raise NotFound("Panelist", str(payload.panelist_id))
 
         membership_id = uuid4()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         await db.execute(
             text(
                 "INSERT INTO panel_memberships (id, panel_id, panelist_id, status, joined_at) "

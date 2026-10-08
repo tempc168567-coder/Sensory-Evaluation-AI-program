@@ -3,7 +3,7 @@ import asyncio
 import csv
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -73,7 +73,7 @@ async def _run_import_async(job_id: UUID) -> None:
             imported = 0
             failed = 0
             errors: list[dict] = []
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
 
             for i, row_dict in enumerate(csv_rows, start=2):
                 external_id = (row_dict.get("external_id") or "").strip()
@@ -163,7 +163,7 @@ async def _run_import_async(job_id: UUID) -> None:
                     "imp": imported,
                     "fail": failed,
                     "errs": json.dumps(errors),
-                    "now": datetime.now(timezone.utc),
+                    "now": datetime.now(UTC),
                     "id": str(job_id),
                 },
             )

@@ -1,5 +1,4 @@
 """Panelist self-service portal — read profile, view history, update contact info."""
-from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel

@@ -1,6 +1,6 @@
 """Analytics API — async job submission and polling."""
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -11,7 +11,7 @@ from api.core.deps import AuthContext, require_role
 from api.core.errors import NotFound, Validation
 
 from .models import Analysis
-from .schemas import AnalysisPublic, AnalysisRequest, SUPPORTED_METHODS
+from .schemas import SUPPORTED_METHODS, AnalysisPublic, AnalysisRequest
 
 router = APIRouter(prefix="/analyses", tags=["Analytics"])
 
@@ -50,7 +50,7 @@ async def submit_analysis(
         status="queued",
         progress=0,
         created_by=auth.user_id,
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
 
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as session:
@@ -59,6 +59,7 @@ async def submit_analysis(
     # Enqueue RQ job
     import redis as sync_redis
     from rq import Queue
+
     from .jobs import run_analysis
 
     r = sync_redis.from_url(get_settings().redis_url)

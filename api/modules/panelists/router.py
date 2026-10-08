@@ -1,6 +1,6 @@
 """Panelists API — bulk import and management."""
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -10,12 +10,18 @@ from api.core.config import get_settings
 from api.core.db import system_session, tenant_session
 from api.core.deps import AuthContext, require_role
 from api.core.errors import NotFound
-
 from api.shared.audit import audit_event
 
 from .jobs import IMPORT_DIR
 from .models import PanelistImportJob
-from .schemas import AnonymizeResponse, BulkTagRequest, BulkTagResult, ImportJobPublic, PanelistPublic, PanelistUpdate
+from .schemas import (
+    AnonymizeResponse,
+    BulkTagRequest,
+    BulkTagResult,
+    ImportJobPublic,
+    PanelistPublic,
+    PanelistUpdate,
+)
 
 router = APIRouter(prefix="/panelists", tags=["Panelists"])
 
@@ -47,7 +53,7 @@ async def import_panelists(
         failed_rows=0,
         errors=[],
         created_by=auth.user_id,
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
 
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as db:
@@ -55,6 +61,7 @@ async def import_panelists(
 
     import redis as sync_redis
     from rq import Queue
+
     from .jobs import run_import
 
     r = sync_redis.from_url(get_settings().redis_url)
@@ -313,7 +320,7 @@ async def anonymize_panelist(
                 slots_cancelled=0,
             )
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         # ── 1. Scrub panelist PII ─────────────────────────────────────────
         # Preserve organization_id (needed for RLS) and id (FK linkage).

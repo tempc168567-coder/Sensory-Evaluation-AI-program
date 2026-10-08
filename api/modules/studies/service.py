@@ -1,22 +1,26 @@
 """Studies business logic: version management, locking, design matrix generation."""
 import secrets
-from datetime import datetime, timezone
-from typing import Any
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.core.errors import Conflict, Forbidden, LockedResource, NotFound, Validation
+from api.core.errors import Conflict, LockedResource, NotFound, Validation
 
 from .design_matrix import (
-    generate_triangle_matrix, generate_duo_trio_matrix,
-    generate_tetrad_matrix, generate_two_afc_matrix,
-    generate_three_afc_matrix, generate_paired_comparison_matrix,
-    generate_complete_block_matrix, generate_williams_matrix,
-    generate_bibd_matrix, generate_random_qda_matrix,
+    generate_bibd_matrix,
+    generate_complete_block_matrix,
+    generate_duo_trio_matrix,
+    generate_paired_comparison_matrix,
+    generate_random_qda_matrix,
+    generate_tetrad_matrix,
+    generate_three_afc_matrix,
+    generate_triangle_matrix,
+    generate_two_afc_matrix,
+    generate_williams_matrix,
 )
-from .models import DesignMatrix, Deployment, Question, QuestionOption, StudySample, StudyVersion
+from .models import Deployment, DesignMatrix, Question, QuestionOption, StudySample, StudyVersion
 from .question_configs import (
     condition_question_codes,
     discrimination_types,
@@ -25,8 +29,8 @@ from .question_configs import (
     validate_screener_config,
 )
 from .repository import (
-    DesignMatrixRepo,
     DeploymentRepo,
+    DesignMatrixRepo,
     QuestionRepo,
     StudySampleRepo,
     StudyVersionRepo,
@@ -34,11 +38,9 @@ from .repository import (
 from .schemas import (
     DeploymentCreate,
     DesignMatrixCreate,
-    DesignMatrixPublic,
     QuestionCreate,
     QuestionPatch,
     StudySampleCreate,
-    StudyVersionCreate,
 )
 
 
@@ -73,7 +75,7 @@ class StudyVersionService:
             status="draft",
             notes=notes,
             created_by=created_by,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         return await self.repo.create(sv)
 
@@ -94,7 +96,7 @@ class StudyVersionService:
             raise Validation(errors=[{"path": e["path"], "code": "invalid", "message": e["msg"]} for e in errors])
 
         sv.status = "locked"
-        sv.locked_at = datetime.now(timezone.utc)
+        sv.locked_at = datetime.now(UTC)
         sv.locked_by = locked_by
         return sv
 
@@ -189,7 +191,7 @@ class QuestionService:
             per_sample=payload.per_sample,
             is_required=payload.is_required,
             show_when=payload.show_when,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         await self.q_repo.create(q)
 
@@ -283,9 +285,9 @@ class StudySampleService:
         except IntegrityError as e:
             pgcode = getattr(e.orig, "pgcode", None)
             if pgcode == "23503":
-                raise NotFound("Sample", str(payload.sample_id))
+                raise NotFound("Sample", str(payload.sample_id)) from e
             if pgcode == "23505":
-                raise Conflict("Sample or internal code already added to this study version.")
+                raise Conflict("Sample or internal code already added to this study version.") from e
             raise
 
     async def remove(self, study_id: UUID, version_no: int, sample_id: UUID) -> None:
@@ -377,7 +379,7 @@ class DesignMatrixService:
                 design_type=payload.design_type,
                 parameters=result["parameters"],
                 assignment_table=result["assignment_table"],
-                generated_at=datetime.now(timezone.utc),
+                generated_at=datetime.now(UTC),
             )
         elif payload.design_type in {"williams", "complete_block", "balanced_incomplete_block", "random"}:
             study_samples = await self.ss_repo.list(sv.id)
@@ -426,7 +428,7 @@ class DesignMatrixService:
                 design_type=payload.design_type,
                 parameters=result["parameters"],
                 assignment_table=result["assignment_table"],
-                generated_at=datetime.now(timezone.utc),
+                generated_at=datetime.now(UTC),
             )
         else:
             raise Validation(errors=[{"path": "design_type", "code": "unsupported",
@@ -483,7 +485,7 @@ class DeploymentService:
             access_token=token,
             config=payload.config,
             created_by=created_by,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         return await self.dep_repo.create(dep)
 
@@ -494,7 +496,7 @@ class DeploymentService:
         if dep.status not in ("scheduled", "closed"):
             raise Conflict(f"Deployment is {dep.status}, cannot open")
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if closes_at is not None:
             if closes_at <= now:
                 raise Conflict("closes_at must be in the future")

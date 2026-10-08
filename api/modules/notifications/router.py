@@ -1,5 +1,5 @@
 """Notifications API — in-app feed for researcher users."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -63,7 +63,7 @@ async def mark_read(
         if str(notif["user_id"]) != str(auth.user_id):
             raise Forbidden("Not your notification")
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         await db.execute(
             text("UPDATE notifications SET read_at = :now WHERE id = :id"),
             {"now": now, "id": str(notification_id)},
@@ -93,7 +93,7 @@ async def create_notification(
         from api.core.errors import Validation
         raise Validation(errors=[{"path": "user_id", "code": "required", "message": "user_id or panelist_id is required"}])
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     notif_id = uuid4()
 
     # in_app notifications are immediately "sent"

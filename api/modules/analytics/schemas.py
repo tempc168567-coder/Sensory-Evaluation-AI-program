@@ -4,7 +4,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-
 SUPPORTED_METHODS = [
     "descriptive_stats",
     "binomial_discrimination",

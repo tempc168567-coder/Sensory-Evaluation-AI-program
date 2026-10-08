@@ -77,6 +77,7 @@ def _refresh_rq_metrics() -> None:
         import redis as sync_redis
         from rq import Queue
         from rq.registry import FailedJobRegistry
+
         from api.core.config import get_settings
 
         r = sync_redis.from_url(get_settings().redis_url)

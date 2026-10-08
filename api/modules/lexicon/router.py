@@ -1,5 +1,5 @@
 """Lexicon and Attribute management API."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query
@@ -69,7 +69,7 @@ async def create_lexicon(
     body: LexiconCreate,
     auth: AuthContext = Depends(require_role("researcher", "admin")),
 ) -> LexiconPublic:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     lex = Lexicon(
         id=uuid4(),
         organization_id=auth.org_id,
@@ -126,7 +126,7 @@ async def patch_lexicon(
             raise NotFound("lexicon", lexicon_id)
 
         updates = body.model_dump(exclude_none=True)
-        updates["updated_at"] = datetime.now(timezone.utc)
+        updates["updated_at"] = datetime.now(UTC)
         for k, v in updates.items():
             setattr(lex, k, v)
 
@@ -164,7 +164,7 @@ async def publish_lexicon(
         if not lex or lex.organization_id != auth.org_id:
             raise NotFound("lexicon", lexicon_id)
         lex.is_published = True
-        lex.updated_at = datetime.now(timezone.utc)
+        lex.updated_at = datetime.now(UTC)
 
         count_stmt = select(func.count()).select_from(AttributeLexiconMembership).where(
             AttributeLexiconMembership.lexicon_id == lexicon_id
@@ -188,7 +188,7 @@ async def clone_lexicon(
         if not src or src.organization_id != auth.org_id:
             raise NotFound("lexicon", lexicon_id)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         clone = Lexicon(
             id=uuid4(),
             organization_id=auth.org_id,
@@ -296,7 +296,7 @@ async def create_attribute(
         definition=body.definition,
         anchors=body.anchors,
         modality=body.modality,
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as db:
         db.add(attr)

@@ -1,7 +1,5 @@
 """Exports API."""
-import os
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import httpx
@@ -75,7 +73,7 @@ async def create_export(
         options=payload.options,
         status="queued",
         created_by=auth.user_id,
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
 
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as session:
@@ -84,6 +82,7 @@ async def create_export(
     # Enqueue RQ job
     import redis as sync_redis
     from rq import Queue
+
     from .jobs import run_export
 
     r = sync_redis.from_url(get_settings().redis_url)

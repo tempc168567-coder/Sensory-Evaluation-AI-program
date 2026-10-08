@@ -14,7 +14,6 @@ import random
 from itertools import combinations, cycle, islice
 from typing import Any
 
-
 # All 6 triangle permutations (3-tuple: positions of A, A, B)
 _TRIANGLE_PERMS: list[tuple[str, str, str]] = [
     ("A", "A", "B"),

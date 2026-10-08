@@ -1,6 +1,7 @@
 """Invitation endpoint tests — create, upsert, panelist-without-email skipped."""
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 from tests.conftest import build_triangle_deployment
 

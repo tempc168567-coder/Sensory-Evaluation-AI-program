@@ -1,8 +1,7 @@
 """RQ job: dispatch pending email-channel notifications."""
 import asyncio
-import json
 import smtplib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -40,7 +39,7 @@ async def _send_pending_async() -> None:
         pending = rows.mappings().all()
         log.info("notifications_pending", count=len(pending))
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         for notif in pending:
             notif_id = str(notif["id"])

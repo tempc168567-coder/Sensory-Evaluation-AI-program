@@ -13,7 +13,7 @@ Test fixtures created:
   Panelist 2  : id = cccc...0002   (external_id = P002)
 """
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -36,7 +36,7 @@ _PANELIST_2 = UUID("cccccccc-0000-0000-0000-000000000002")
 async def seed() -> None:
     configure_logging()
     log = get_logger("seed")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     async with system_session() as session:
 

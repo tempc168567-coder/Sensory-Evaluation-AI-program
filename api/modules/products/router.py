@@ -1,5 +1,5 @@
 """Products & Samples catalog API."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends
@@ -38,7 +38,7 @@ async def create_product(
     body: ProductCreate,
     auth: AuthContext = Depends(require_role("researcher")),
 ) -> ProductPublic:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     product = Product(
         id=uuid4(),
         organization_id=auth.org_id,
@@ -85,7 +85,7 @@ async def create_product_sample(
     body: SampleCreate,
     auth: AuthContext = Depends(require_role("researcher")),
 ) -> SamplePublic:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as db:
         product = await db.get(Product, product_id)
         if not product or product.organization_id != auth.org_id:
@@ -150,7 +150,7 @@ async def create_catalog_sample(
     Quick-add from the study form: repeated adds of the same product name reuse
     the existing catalog product instead of piling up duplicate rows.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as db:
         existing = (
             await db.execute(

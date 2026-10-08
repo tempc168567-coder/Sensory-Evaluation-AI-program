@@ -11,16 +11,14 @@ Requires api.seed to have run first (org + admin user + existing products).
 """
 import asyncio
 import json
-import math
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
 from api.core.db import system_session
 from api.core.logging import configure_logging, get_logger
-from api.core.security import hash_password
 
 # ── Fixed IDs ─────────────────────────────────────────────────────────────────
 
@@ -74,7 +72,7 @@ def _hedonic_score(mean: float, sd: float = 1.2) -> int:
 async def seed_demo() -> None:
     configure_logging()
     log = get_logger("seed_demo")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     async with system_session() as db:
 
@@ -473,8 +471,8 @@ async def seed_demo() -> None:
     print("\n── Demo Data Created ─────────────────────────────────────")
     print(f"  Study 1 : Orange Juice Hedonic  ({study1_id})")
     print(f"  Study 2 : Coffee Discrimination ({study2_id})")
-    print(f"  Panelists created : 50 (D001–D050)")
-    print(f"  Sessions created  : 50 (30 hedonic + 20 triangle)")
+    print("  Panelists created : 50 (D001–D050)")
+    print("  Sessions created  : 50 (30 hedonic + 20 triangle)")
     print("─────────────────────────────────────────────────────────\n")
 
 

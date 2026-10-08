@@ -1,10 +1,9 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import DesignMatrix, Deployment, Question, QuestionOption, StudySample, StudyVersion
+from .models import Deployment, DesignMatrix, Question, StudySample, StudyVersion
 
 
 class StudyVersionRepo:

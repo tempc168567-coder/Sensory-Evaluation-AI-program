@@ -1,7 +1,7 @@
 """Runtime API — panelist-facing endpoints."""
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException, Request
@@ -47,8 +47,9 @@ async def get_deployment_info(
     if not x_deployment_token:
         raise Forbidden("Missing X-Deployment-Token header")
 
-    from api.core.db import system_session
     from sqlalchemy import text
+
+    from api.core.db import system_session
 
     async with system_session() as db:
         row = await db.execute(
@@ -89,8 +90,9 @@ async def create_anonymous_panelist(
     if not x_deployment_token:
         raise Forbidden("Missing X-Deployment-Token header")
 
-    from api.core.db import system_session
     from sqlalchemy import text
+
+    from api.core.db import system_session
 
     async with system_session() as db:
         dep_row = await db.execute(
@@ -116,7 +118,7 @@ async def create_anonymous_panelist(
         )
         ip_hash = hashlib.sha256(raw_ip.encode()).hexdigest()[:16] if raw_ip else None
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         panelist_id = uuid4()
         consent_blob = json.dumps({
             "version": payload.consent_version,
@@ -156,8 +158,9 @@ async def start_session(
     ip = forwarded_for.split(",")[0].strip() if forwarded_for else (request.client.host if request.client else None)
 
     # We need org_id from the deployment — use system session to look it up first
-    from api.core.db import system_session
     from sqlalchemy import text
+
+    from api.core.db import system_session
 
     async with system_session() as session:
         # Find org_id via deployment token
@@ -262,6 +265,7 @@ async def complete_session(
     try:
         import redis as sync_redis
         from rq import Queue
+
         from api.modules.analytics.panel_metrics_jobs import run_panel_metrics
 
         r = sync_redis.from_url(get_settings().redis_url)
@@ -287,8 +291,9 @@ async def get_booth_session(
     if not x_deployment_token:
         raise Forbidden("Missing X-Deployment-Token header")
 
-    from api.core.db import system_session
     from sqlalchemy import text
+
+    from api.core.db import system_session
 
     async with system_session() as db:
         dep_row = await db.execute(
@@ -340,8 +345,9 @@ async def upload_timeseries(
         raise Forbidden("Missing X-Session-Token header")
 
     redis = _get_redis()
-    from api.core.db import system_session
     from sqlalchemy import text
+
+    from api.core.db import system_session
 
     async with system_session() as db:
         svc = RuntimeService(db, redis)
@@ -349,7 +355,7 @@ async def upload_timeseries(
         if str(session_id) != ctx["session_id"]:
             raise Forbidden("Token does not match session")
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         response_id = uuid4()
         rv_id = uuid4()
 
@@ -421,8 +427,9 @@ async def get_session(
         raise Forbidden("Missing X-Session-Token header")
 
     redis = _get_redis()
-    from api.core.db import system_session
     from sqlalchemy import text
+
+    from api.core.db import system_session
 
     async with system_session() as db:
         svc = RuntimeService(db, redis)

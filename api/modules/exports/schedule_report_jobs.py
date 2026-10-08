@@ -1,11 +1,11 @@
 """RQ job: generate and email a scheduled report."""
 import asyncio
 import smtplib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from email import encoders
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email import encoders
 from pathlib import Path
 from uuid import UUID
 
@@ -80,7 +80,7 @@ async def _run_async(scheduled_report_id: UUID) -> None:
                 "UPDATE scheduled_reports SET last_run_at=:now, next_run_at=:next "
                 "WHERE id=:id"
             ),
-            {"now": datetime.now(timezone.utc), "next": next_run, "id": str(scheduled_report_id)},
+            {"now": datetime.now(UTC), "next": next_run, "id": str(scheduled_report_id)},
         )
         log.info("scheduled_report_done", id=str(scheduled_report_id), next_run=str(next_run))
 
@@ -93,7 +93,7 @@ async def _run_async(scheduled_report_id: UUID) -> None:
 
 def _calc_next_run(frequency: str) -> datetime:
     from datetime import timedelta
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if frequency == "daily":
         return now + timedelta(days=1)
     if frequency == "monthly":

@@ -1,5 +1,5 @@
 """Unit tests for DFC / TCATA analysis methods and XLSX / PPTX renderers."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from api.modules.analytics.methods.dfc import dfc_analysis
 from api.modules.analytics.methods.tcata import tcata_citation_curves
@@ -140,9 +140,9 @@ class TestXlsxExport:
 
         rows = [
             {"question_code": "OVERALL", "score": 7, "ratio": 0.5,
-             "when": datetime(2026, 7, 1, tzinfo=timezone.utc), "note": None},
+             "when": datetime(2026, 7, 1, tzinfo=UTC), "note": None},
             {"question_code": "SWEET", "score": 4, "ratio": 1.25,
-             "when": datetime(2026, 7, 2, tzinfo=timezone.utc), "note": "ok"},
+             "when": datetime(2026, 7, 2, tzinfo=UTC), "note": "ok"},
         ]
         data = rows_to_xlsx(rows)
         wb = load_workbook(BytesIO(data))

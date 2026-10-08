@@ -9,36 +9,35 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from api.core.rate_limit import limiter
-from api.core.scheduler import scheduled_reports_loop
-
+import api.shared.stubs  # noqa: F401 — registers stub tables in SQLAlchemy metadata
 from api.core.config import get_settings
 from api.core.errors import ProblemDetail, problem_handler
 from api.core.logging import configure_logging, get_logger
 from api.core.metrics import metrics_background_loop
 from api.core.middleware import RequestContextMiddleware
+from api.core.rate_limit import limiter
+from api.core.scheduler import scheduled_reports_loop
 from api.health import router as health_router
-import api.shared.stubs  # noqa: F401 — registers stub tables in SQLAlchemy metadata
-from api.modules.analytics.router import router as analytics_router
+from api.modules.admin.router import router as admin_router
+from api.modules.analytics.comparison_router import router as comparison_router
 from api.modules.analytics.panel_metrics_router import router as panel_metrics_router
+from api.modules.analytics.router import router as analytics_router
+from api.modules.docs_router import router as docs_router
 from api.modules.exports.router import router as exports_router
+from api.modules.exports.schedule_report_router import router as schedule_report_router
 from api.modules.exports.template_router import router as report_templates_router
 from api.modules.identity.router import router as identity_router
-from api.modules.panelists.router import router as panelists_router
-from api.modules.panelists.panels_router import router as panels_router
-from api.modules.runtime.router import router as runtime_router
-from api.modules.studies.router import router as studies_router
-from api.modules.studies.schedule_router import router as schedule_router
-from api.modules.studies.dashboard_router import router as dashboard_router
-from api.modules.studies.invitation_router import router as invitation_router
-from api.modules.runtime.portal_router import router as portal_router
 from api.modules.lexicon.router import router as lexicon_router
 from api.modules.notifications.router import router as notifications_router
-from api.modules.docs_router import router as docs_router
-from api.modules.exports.schedule_report_router import router as schedule_report_router
-from api.modules.analytics.comparison_router import router as comparison_router
-from api.modules.admin.router import router as admin_router
+from api.modules.panelists.panels_router import router as panels_router
+from api.modules.panelists.router import router as panelists_router
 from api.modules.products.router import router as products_router
+from api.modules.runtime.portal_router import router as portal_router
+from api.modules.runtime.router import router as runtime_router
+from api.modules.studies.dashboard_router import router as dashboard_router
+from api.modules.studies.invitation_router import router as invitation_router
+from api.modules.studies.router import router as studies_router
+from api.modules.studies.schedule_router import router as schedule_router
 
 
 @asynccontextmanager

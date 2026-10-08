@@ -1,19 +1,20 @@
 """Analytics method unit tests — pure functions, no DB or Redis required."""
 import pytest
-from api.modules.analytics.methods.binomial import binomial_discrimination
+
 from api.modules.analytics.methods.anova import oneway_anova
+from api.modules.analytics.methods.binomial import binomial_discrimination
+from api.modules.analytics.methods.bradley_terry import bradley_terry_model
 from api.modules.analytics.methods.cata import cochran_q_test
 from api.modules.analytics.methods.friedman import friedman_rank_test
-from api.modules.analytics.methods.bradley_terry import bradley_terry_model
 from api.modules.analytics.methods.jar import jar_penalty_analysis
+from api.modules.analytics.methods.mfa import multiple_factor_analysis
 from api.modules.analytics.methods.mixed_anova import repeated_measures_anova
 from api.modules.analytics.methods.panel_performance import compute_panelist_metrics
-from api.modules.analytics.methods.tds import tds_dominance_curves
-from api.modules.analytics.methods.ti import ti_parameters
-from api.modules.analytics.methods.text_frequency import text_frequency
 from api.modules.analytics.methods.pca import run_pca
 from api.modules.analytics.methods.preference_mapping import preference_mapping
-from api.modules.analytics.methods.mfa import multiple_factor_analysis
+from api.modules.analytics.methods.tds import tds_dominance_curves
+from api.modules.analytics.methods.text_frequency import text_frequency
+from api.modules.analytics.methods.ti import ti_parameters
 
 
 class TestBinomialDiscrimination:

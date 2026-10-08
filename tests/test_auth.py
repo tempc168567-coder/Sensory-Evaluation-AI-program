@@ -1,5 +1,4 @@
 """Auth flow tests — login, /me, token validation."""
-import pytest
 
 
 class TestLogin:

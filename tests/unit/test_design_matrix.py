@@ -1,16 +1,17 @@
 """Design matrix generator unit tests — pure functions, no DB required."""
 import pytest
+
 from api.modules.studies.design_matrix import (
-    generate_triangle_matrix,
-    generate_duo_trio_matrix,
-    generate_tetrad_matrix,
-    generate_two_afc_matrix,
-    generate_three_afc_matrix,
-    generate_paired_comparison_matrix,
-    generate_complete_block_matrix,
-    generate_williams_matrix,
     generate_bibd_matrix,
+    generate_complete_block_matrix,
+    generate_duo_trio_matrix,
+    generate_paired_comparison_matrix,
     generate_random_qda_matrix,
+    generate_tetrad_matrix,
+    generate_three_afc_matrix,
+    generate_triangle_matrix,
+    generate_two_afc_matrix,
+    generate_williams_matrix,
 )
 
 PAIR = ["sample-A", "sample-B"]

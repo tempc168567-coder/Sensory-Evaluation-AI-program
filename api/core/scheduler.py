@@ -1,6 +1,6 @@
 """Background loop: enqueues due scheduled reports every 15 minutes."""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import text
 
@@ -22,9 +22,10 @@ async def scheduled_reports_loop() -> None:
 async def _enqueue_due_reports(log) -> None:
     import redis as sync_redis
     from rq import Queue
+
     from api.modules.exports.schedule_report_jobs import run_scheduled_report
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with system_session() as db:
         rows = await db.execute(
             text(

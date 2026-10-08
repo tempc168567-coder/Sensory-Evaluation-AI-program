@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,7 +36,7 @@ class IdentityService:
             role=primary_membership.role,
         )
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         user.last_login_at = now
 
         await audit_event(

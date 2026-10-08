@@ -1,5 +1,5 @@
 """Scheduled report CRUD."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -71,7 +71,7 @@ async def create_scheduled_report(
     auth: AuthContext = Depends(require_role("researcher")),
 ) -> ScheduledReportPublic:
     sr_id = uuid4()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as db:
         await db.execute(
             text(

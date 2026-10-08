@@ -1,7 +1,7 @@
 """RQ job: send invitation emails to panelists."""
 import asyncio
 import smtplib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from uuid import UUID
@@ -69,7 +69,7 @@ async def _send_invitations_async(invitation_ids: list[UUID]) -> None:
                 )
                 await db.execute(
                     text("UPDATE invitations SET status='sent', sent_at=:now, error_detail=NULL WHERE id=:id"),
-                    {"now": datetime.now(timezone.utc), "id": str(inv_id)},
+                    {"now": datetime.now(UTC), "id": str(inv_id)},
                 )
                 log.info("invitation_sent", invitation_id=str(inv_id), email=inv["email"])
             except Exception as exc:
