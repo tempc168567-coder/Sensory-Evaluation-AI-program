@@ -11,11 +11,13 @@ import { lexiconsRoute } from "./routes/lexicons";
 import { reportTemplatesRoute } from "./routes/report-templates";
 import { adminRoute } from "./routes/admin";
 import { inviteRoute } from "./routes/invite";
+import { runRoute } from "./routes/run";
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   inviteRoute,
+  runRoute,
   authenticatedRoute.addChildren([
     dashboardRoute,
     studiesIndexRoute,
