@@ -5,6 +5,8 @@ import { productsApi } from "../../api/products";
 import { bi, zh } from "../../lib/i18n";
 import { STUDY_TEMPLATES, type StudyTemplate } from "../../data/studyTemplates";
 import { authenticatedRoute } from "../_authenticated";
+import { AppShell } from "../../components/AppShell";
+import { mac } from "../../styles/macos";
 import { studiesApi, type Study } from "../../api/studies";
 import {
   versionsApi,
@@ -60,37 +62,44 @@ function StudyEditorPage() {
   });
   const version = versions.find((v) => v.version_no === 1) ?? versions[0];
 
-  if (versionsLoading) return <p style={s.muted}>{bi("loading")}</p>;
-  if (!version) return <p style={s.error}>{bi("version_not_found")}</p>;
-
-  const isDraft = version.status === "draft";
+  const isDraft = version?.status === "draft";
 
   return (
-    <div style={s.page}>
-      {/* Header */}
-      <div style={s.breadcrumb}>
-        <Link to="/studies" style={s.backLink}>← {bi("studies")}</Link>
-      </div>
-      <div style={s.pageHeader}>
-        <div>
-          <h1 style={s.h1}>{study?.title ?? studyId}</h1>
-          <span style={s.codePill}>{study?.code}</span>
-          <span style={s.methodBadge}>{study?.method}</span>
+    <AppShell active="studies" title={study?.title ?? bi("nav_studies")}>
+      <div style={s.page}>
+        {/* Header */}
+        <div style={s.breadcrumb}>
+          <Link to="/studies" style={s.backLink}>← {bi("studies")}</Link>
         </div>
-        <VersionPanel studyId={studyId} version={version} />
-      </div>
 
-      <QuestionsSection studyId={studyId} version={version} isDraft={isDraft} />
-      <SamplesSection studyId={studyId} version={version} isDraft={isDraft} />
-      <DesignMatrixSection studyId={studyId} version={version} isDraft={isDraft} />
-      <DeploymentSection studyId={studyId} version={version} />
-      <InvitationsSection studyId={studyId} version={version} />
-      <ScheduleSection studyId={studyId} version={version} />
-      <AnalyticsSection studyId={studyId} version={version} />
-      <PanelMetricsSection studyId={studyId} version={version} />
-      <ExportSection studyId={studyId} version={version} />
-      <ScheduledReportsSection version={version} />
-    </div>
+        {versionsLoading && <p style={s.muted}>{bi("loading")}</p>}
+        {!versionsLoading && !version && <p style={s.error}>{bi("version_not_found")}</p>}
+
+        {version && (
+          <>
+            <div style={s.pageHeader}>
+              <div>
+                <h1 style={s.h1}>{study?.title ?? studyId}</h1>
+                <span style={s.codePill}>{study?.code}</span>
+                <span style={s.methodBadge}>{study?.method}</span>
+              </div>
+              <VersionPanel studyId={studyId} version={version} />
+            </div>
+
+            <QuestionsSection studyId={studyId} version={version} isDraft={!!isDraft} />
+            <SamplesSection studyId={studyId} version={version} isDraft={!!isDraft} />
+            <DesignMatrixSection studyId={studyId} version={version} isDraft={!!isDraft} />
+            <DeploymentSection studyId={studyId} version={version} />
+            <InvitationsSection studyId={studyId} version={version} />
+            <ScheduleSection studyId={studyId} version={version} />
+            <AnalyticsSection studyId={studyId} version={version} />
+            <PanelMetricsSection studyId={studyId} version={version} />
+            <ExportSection studyId={studyId} version={version} />
+            <ScheduledReportsSection version={version} />
+          </>
+        )}
+      </div>
+    </AppShell>
   );
 }
 
@@ -5085,38 +5094,38 @@ function SectionCard({ title, children }: { title: string; children: React.React
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const s = {
-  page: { maxWidth: 860, margin: "0 auto", padding: "1.5rem 1.5rem 4rem" },
+  page: { maxWidth: 900, margin: "0 auto", fontFamily: mac.font.system },
   breadcrumb: { marginBottom: "0.75rem" },
-  backLink: { fontSize: "0.875rem", color: "#6b7280", textDecoration: "none" },
+  backLink: { fontSize: "0.8rem", color: mac.color.secondaryLabel, textDecoration: "none" },
   pageHeader: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "1.5rem", gap: 12 },
-  h1: { margin: "0 0 0.4rem", fontSize: "1.4rem", fontWeight: 700 },
-  codePill: { fontFamily: "monospace", fontSize: "0.8rem", background: "#f3f4f6", padding: "0.15rem 0.5rem", borderRadius: 4, marginRight: 8 },
-  methodBadge: { background: "#eff6ff", color: "#2563eb", padding: "0.15rem 0.5rem", borderRadius: 4, fontSize: "0.75rem", fontWeight: 600 },
+  h1: { margin: "0 0 0.4rem", fontSize: "1.3rem", fontWeight: 700, color: mac.color.label },
+  codePill: { fontFamily: mac.font.mono, fontSize: "0.78rem", background: mac.color.controlFill, padding: "0.15rem 0.5rem", borderRadius: 4, marginRight: 8, color: mac.color.secondaryLabel },
+  methodBadge: { background: mac.color.accentSoft, color: mac.color.accent, padding: "0.15rem 0.5rem", borderRadius: 4, fontSize: "0.75rem", fontWeight: 600 },
   versionPanel: { display: "flex", alignItems: "center", gap: 8, paddingTop: 4 },
-  statusBadge: { padding: "0.2rem 0.6rem", borderRadius: 20, fontSize: "0.75rem", fontWeight: 600 },
-  statusDraft: { background: "#fef3c7", color: "#92400e" },
-  statusLocked: { background: "#d1fae5", color: "#065f46" },
-  card: { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: "1.25rem 1.5rem", marginBottom: "1.25rem" },
-  cardTitle: { margin: "0 0 1rem", fontSize: "0.95rem", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.05em", color: "#6b7280" },
-  listRow: { display: "flex", alignItems: "center", gap: 10, padding: "0.5rem 0", borderBottom: "1px solid #f3f4f6" },
-  rowNum: { color: "#9ca3af", minWidth: 20, fontSize: "0.875rem" },
+  statusBadge: { padding: "0.2rem 0.6rem", borderRadius: mac.radius.pill, fontSize: "0.75rem", fontWeight: 600 },
+  statusDraft: { background: mac.color.orangeSoft, color: "#9a5b00" },
+  statusLocked: { background: mac.color.greenSoft, color: "#067a3a" },
+  card: { background: mac.color.windowBg, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.card, padding: "1.25rem 1.5rem", marginBottom: "1.25rem", boxShadow: mac.shadow.card },
+  cardTitle: { margin: "0 0 1rem", fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.05em", color: mac.color.tertiaryLabel },
+  listRow: { display: "flex", alignItems: "center", gap: 10, padding: "0.5rem 0", borderBottom: `1px solid ${mac.color.hairline}` },
+  rowNum: { color: mac.color.tertiaryLabel, minWidth: 20, fontSize: "0.875rem" },
   inlineForm: { display: "flex", alignItems: "center", gap: 8, marginTop: "0.75rem", flexWrap: "wrap" as const },
   addForm: { display: "flex", flexDirection: "column" as const, gap: "0.75rem", marginTop: "0.75rem", maxWidth: 480 },
-  label: { display: "flex", flexDirection: "column" as const, gap: "0.3rem", fontSize: "0.875rem", fontWeight: 500 },
-  input: { padding: "0.45rem 0.75rem", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.875rem", fontFamily: "inherit" },
-  optional: { fontWeight: 400, color: "#9ca3af" },
-  hint: { fontSize: "0.8rem", color: "#6b7280", margin: "0 0 0.75rem" },
-  link: { color: "#2563eb" },
-  typeTag: { background: "#f3f4f6", color: "#374151", padding: "0.1rem 0.4rem", borderRadius: 4, fontSize: "0.75rem", whiteSpace: "nowrap" as const },
-  pre: { background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 6, padding: "0.75rem", fontSize: "0.75rem", overflow: "auto", marginTop: 8 },
-  muted: { color: "#9ca3af", fontSize: "0.875rem", margin: "0.25rem 0" },
-  error: { color: "#dc2626", fontSize: "0.875rem", margin: 0 },
-  tokenBox: { background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "0.75rem 1rem", marginTop: 12 },
-  tokenLabel: { display: "block", fontSize: "0.75rem", fontWeight: 600, color: "#065f46", marginBottom: 6 },
+  label: { display: "flex", flexDirection: "column" as const, gap: "0.3rem", fontSize: "0.875rem", fontWeight: 500, color: mac.color.label },
+  input: { padding: "0.4rem 0.7rem", border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control, fontSize: "0.875rem", fontFamily: "inherit" },
+  optional: { fontWeight: 400, color: mac.color.tertiaryLabel },
+  hint: { fontSize: "0.8rem", color: mac.color.secondaryLabel, margin: "0 0 0.75rem" },
+  link: { color: mac.color.accent },
+  typeTag: { background: mac.color.controlFill, color: mac.color.secondaryLabel, padding: "0.1rem 0.4rem", borderRadius: 4, fontSize: "0.75rem", whiteSpace: "nowrap" as const },
+  pre: { background: mac.color.controlFill, border: `1px solid ${mac.color.hairline}`, borderRadius: mac.radius.control, padding: "0.75rem", fontSize: "0.75rem", overflow: "auto", marginTop: 8 },
+  muted: { color: mac.color.tertiaryLabel, fontSize: "0.875rem", margin: "0.25rem 0" },
+  error: { color: mac.color.red, fontSize: "0.875rem", margin: 0 },
+  tokenBox: { background: mac.color.greenSoft, border: "1px solid rgba(52,199,89,0.35)", borderRadius: mac.radius.control + 1, padding: "0.75rem 1rem", marginTop: 12 },
+  tokenLabel: { display: "block", fontSize: "0.75rem", fontWeight: 600, color: "#067a3a", marginBottom: 6 },
   tokenRow: { display: "flex", alignItems: "center", gap: 10 },
-  tokenCode: { flex: 1, fontFamily: "monospace", fontSize: "0.85rem", wordBreak: "break-all" as const },
-  btnPrimary: { padding: "0.45rem 1rem", background: "#2563eb", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.875rem", fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap" as const },
-  btnWarning: { padding: "0.45rem 1rem", background: "#d97706", color: "#fff", border: "none", borderRadius: 6, fontSize: "0.875rem", fontWeight: 500, cursor: "pointer" },
-  btnGhost: { padding: "0.45rem 0.75rem", background: "transparent", color: "#374151", border: "1px solid #d1d5db", borderRadius: 6, fontSize: "0.875rem", cursor: "pointer", whiteSpace: "nowrap" as const },
-  btnDanger: { padding: "0.2rem 0.5rem", background: "transparent", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 4, fontSize: "0.875rem", cursor: "pointer" },
+  tokenCode: { flex: 1, fontFamily: mac.font.mono, fontSize: "0.85rem", wordBreak: "break-all" as const },
+  btnPrimary: { padding: "0.4rem 0.9rem", background: mac.color.accent, color: "#fff", border: "none", borderRadius: mac.radius.control, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" as const },
+  btnWarning: { padding: "0.4rem 0.9rem", background: mac.color.orange, color: "#fff", border: "none", borderRadius: mac.radius.control, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" },
+  btnGhost: { padding: "0.4rem 0.75rem", background: mac.color.windowBg, color: mac.color.label, border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control, fontSize: "0.82rem", cursor: "pointer", whiteSpace: "nowrap" as const },
+  btnDanger: { padding: "0.2rem 0.5rem", background: "transparent", color: mac.color.red, border: "1px solid rgba(255,59,48,0.4)", borderRadius: 4, fontSize: "0.875rem", cursor: "pointer" },
 } as const;
