@@ -285,7 +285,16 @@ async def _run_descriptive_stats(
         ),
         bind_params,
     )
-    tables = [dict(r) for r in rows.mappings()]
+    tables = [
+        {
+            "question_code": r["question_code"],
+            "sample_internal_code": r["sample_internal_code"],
+            "mean": round(float(r["mean"]), 4) if r["mean"] is not None else None,
+            "sd": round(float(r["sd"]), 4) if r["sd"] is not None else None,
+            "n": int(r["n"]),
+        }
+        for r in rows.mappings()
+    ]
     return {"method": "descriptive_stats", "tables": tables}
 
 

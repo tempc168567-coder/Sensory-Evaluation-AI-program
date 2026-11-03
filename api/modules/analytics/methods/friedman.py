@@ -66,7 +66,7 @@ def friedman_rank_test(
                 "sample_a":        samples[i],
                 "sample_b":        samples[j],
                 "mean_rank_diff":  round(float(diff), 3),
-                "significant":     diff > cd,
+                "significant":     bool(diff > cd),
             })
 
     return {
