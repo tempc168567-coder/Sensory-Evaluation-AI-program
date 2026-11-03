@@ -1,9 +1,11 @@
 """Lexicon and Attribute management API."""
+import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import delete, func, select
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import Response
+from sqlalchemy import delete, func, select, text
 
 from api.core.db import tenant_session
 from api.core.deps import AuthContext, require_role
@@ -12,16 +14,21 @@ from api.core.errors import NotFound
 from .models import Attribute, AttributeLexiconMembership, Lexicon
 from .schemas import (
     AttributeCreate,
+    AttributeImportResult,
     AttributePatch,
     AttributePublic,
+    ImportRowError,
     LexiconCreate,
     LexiconDetail,
     LexiconPatch,
     LexiconPublic,
     MembershipAdd,
 )
+from .xlsx_import import build_attribute_import_template, parse_attribute_rows
 
 router = APIRouter(tags=["Lexicons"])
+
+_MAX_IMPORT_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 # ── Lexicons ──────────────────────────────────────────────────────────────────
@@ -218,6 +225,140 @@ async def clone_lexicon(
             is_published=False, attribute_count=len(memberships),
             created_at=now, updated_at=now,
         )
+
+
+# ── Attribute import (Excel) ────────────────────────────────────────────────────
+
+@router.post(
+    "/lexicons/{lexicon_id}/attributes/import",
+    response_model=AttributeImportResult,
+)
+async def import_attributes(
+    lexicon_id: UUID,
+    file: UploadFile = File(
+        ..., description="Excel (.xlsx) with a 'term' column, plus optional "
+        "modality, definition, term_<lang>, anchor_<key>, display_order"
+    ),
+    auth: AuthContext = Depends(require_role("researcher", "admin")),
+) -> AttributeImportResult:
+    """Bulk create/update attributes from an uploaded spreadsheet and attach
+    them all to this lexicon. Existing attributes (matched by term, per org)
+    are updated rather than duplicated; existing localized/anchor keys not
+    present in the row are preserved via a JSONB merge."""
+    contents = await file.read()
+    if len(contents) > _MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="Upload exceeds 10 MB limit.")
+
+    try:
+        parsed_rows = parse_attribute_rows(contents)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    async with tenant_session(org_id=auth.org_id, user_id=auth.user_id, role=auth.role) as db:
+        lex = await db.get(Lexicon, lexicon_id)
+        if not lex or lex.organization_id != auth.org_id:
+            raise NotFound("lexicon", lexicon_id)
+
+        org_id = str(auth.org_id)
+        now = datetime.now(UTC)
+        imported = 0
+        failed = 0
+        errors: list[ImportRowError] = []
+
+        for position, row in enumerate(parsed_rows):
+            if not row.term:
+                errors.append(ImportRowError(
+                    row=row.row, field="term", message="Required field is empty",
+                ))
+                failed += 1
+                continue
+
+            try:
+                async with db.begin_nested():
+                    existing = (await db.execute(
+                        text(
+                            "SELECT id FROM attributes "
+                            "WHERE organization_id = :org AND term = :term"
+                        ),
+                        {"org": org_id, "term": row.term},
+                    )).mappings().first()
+
+                    if existing:
+                        attribute_id = existing["id"]
+                        await db.execute(
+                            text(
+                                "UPDATE attributes SET "
+                                "term_localized = term_localized || CAST(:loc AS JSONB), "
+                                "anchors = anchors || CAST(:anc AS JSONB), "
+                                "definition = COALESCE(:definition, definition), "
+                                "modality = COALESCE(:modality, modality) "
+                                "WHERE id = :id"
+                            ),
+                            {
+                                "loc": json.dumps(row.term_localized),
+                                "anc": json.dumps(row.anchors),
+                                "definition": row.definition,
+                                "modality": row.modality,
+                                "id": attribute_id,
+                            },
+                        )
+                    else:
+                        attribute_id = uuid4()
+                        await db.execute(
+                            text(
+                                "INSERT INTO attributes "
+                                "(id, organization_id, term, term_localized, definition, "
+                                " anchors, modality, created_at) "
+                                "VALUES (:id, :org, :term, CAST(:loc AS JSONB), :definition, "
+                                "        CAST(:anc AS JSONB), :modality, :now)"
+                            ),
+                            {
+                                "id": attribute_id,
+                                "org": org_id,
+                                "term": row.term,
+                                "loc": json.dumps(row.term_localized),
+                                "definition": row.definition,
+                                "anc": json.dumps(row.anchors),
+                                "modality": row.modality,
+                                "now": now,
+                            },
+                        )
+
+                    display_order = row.display_order if row.display_order is not None else position
+                    member = await db.get(AttributeLexiconMembership, (lexicon_id, attribute_id))
+                    if member:
+                        if row.display_order is not None:
+                            member.display_order = row.display_order
+                    else:
+                        db.add(AttributeLexiconMembership(
+                            lexicon_id=lexicon_id,
+                            attribute_id=attribute_id,
+                            display_order=display_order,
+                        ))
+
+                imported += 1
+            except Exception as exc:  # noqa: BLE001 — isolate one bad row, keep importing the rest
+                errors.append(ImportRowError(row=row.row, field=None, message=str(exc)))
+                failed += 1
+
+        return AttributeImportResult(
+            total_rows=imported + failed,
+            imported_rows=imported,
+            failed_rows=failed,
+            errors=errors,
+        )
+
+
+@router.get("/attributes/import-template")
+async def download_attribute_import_template(
+    auth: AuthContext = Depends(require_role("researcher", "panel_manager", "admin")),
+) -> Response:
+    content = build_attribute_import_template()
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="attribute_import_template.xlsx"'},
+    )
 
 
 # ── Lexicon membership (add/remove attribute from lexicon) ────────────────────

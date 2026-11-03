@@ -522,6 +522,7 @@ P002,陳小華,chen@example.com,,35,F
 |------|------|
 | **搜尋並新增屬性** | 在搜尋框輸入屬性名稱，從全組織屬性庫搜尋後點擊新增至此詞彙庫 |
 | **移除屬性** | 點擊屬性右側「×」 |
+| **從 Excel 匯入** | 上傳 `.xlsx` 檔批量建立/更新屬性並加入此詞彙庫，詳見 [3.3 Excel 匯入](#33-excel-匯入屬性-import-attributes-from-excel) |
 | **Publish** | 發布詞彙庫（狀態 `draft` → `published`），發布後為唯讀，可 Clone |
 | **Clone** | 從已發布版本建立新 draft 副本（進行修訂） |
 | **Delete** | 刪除 draft 詞彙庫（已發布的不可刪除） |
@@ -537,6 +538,35 @@ P002,陳小華,chen@example.com,,35,F
 | **建立屬性** | 輸入名稱 + Modality（選填）→「**Create**」 |
 | **Inline 編輯** | 點擊屬性名稱 inline 修改，點擊 ✓ 儲存 |
 | **刪除** | 點擊「Delete」（已被詞彙庫引用的屬性不可刪除） |
+
+### 3.3 Excel 匯入屬性 (Import Attributes from Excel)
+
+在詞彙庫詳情面板（3.1）的「**從 Excel 匯入**」區塊，可用 Excel 檔批量建立/更新屬性，並一次全部加入該詞彙庫。同一個 `term`（依組織）已存在時會更新既有屬性，而非建立重複項；`term_localized` 與 `anchors` 兩個 JSON 欄位採合併（merge）方式更新，未填的既有 key 不會被清空。
+
+#### Excel 格式
+
+點擊「**下載範本 (Download template)**」取得含範例列的 `.xlsx` 檔。欄位（標題列不分大小寫、不限順序）：
+
+| 欄位 | 必填 | 說明 |
+|------|------|------|
+| `term` | **必填** | 屬性名稱 |
+| `modality` | 選填 | 感官模態，例如 `aroma`、`taste`、`texture` |
+| `definition` | 選填 | 屬性定義 |
+| `term_<語言代碼>` | 選填 | 多語翻譯，可有多欄，例如 `term_zh`、`term_en` → 寫入 `term_localized` |
+| `anchor_<key>` | 選填 | 量表錨點，可有多欄，例如 `anchor_low`、`anchor_high` → 寫入 `anchors` |
+| `display_order` | 選填 | 此屬性在詞彙庫中的排序，未填則依檔案列順序 |
+
+```
+term,modality,definition,term_zh,term_en,anchor_low,anchor_high,display_order
+vanilla,aroma,Sweet creamy vanilla aroma,香草,vanilla,none,strong,1
+```
+
+#### 操作步驟
+
+1. 展開欲匯入的詞彙庫 → 點擊「**選擇檔案**」選取 `.xlsx`。
+2. 點擊「**匯入 (Import)**」送出（檔案大小上限 10 MB）。
+3. 匯入為同步處理，完成後立即顯示「**N / 總列數 已匯入 (imported)**」。
+4. 若有失敗列，點擊「**N 失敗 (failed)**」展開 Row / Field / Message 錯誤表（例如 `term` 欄位空白）；單一列失敗不影響其他列的匯入結果。
 
 ---
 
@@ -708,6 +738,9 @@ A：不會。這些 session 有獨立的終止狀態，不計入完成數，其�
 **Q9：DFC 分析報「Blind control sample 'X' has no responses」怎麼辦？**  
 A：確認研究樣品中有一個內部代碼與題目 config `control_sample` 一致的**盲對照**樣品，且該樣品已被平測員評分（每組至少 2 筆）。也可以在提交分析時用 `control_sample` 參數直接指定盲對照代碼。
 
+**Q10：詞彙庫 Excel 匯入時，重複匯入同一個 `term` 會建立重複屬性嗎？**  
+A：不會。屬性依「組織 + term」唯一比對，重複匯入會更新既有屬性（`definition`、`modality` 以新值覆蓋；`term_localized`、`anchors` 採合併，未填的既有 key 不受影響），並沿用同一個屬性 ID 加入詞彙庫，不會產生重複項。同一個 `term` 也可以同時存在於多個詞彙庫中，彼此共用同一筆屬性資料。
+
 ---
 
-*文件版本：2026-07-11　｜　感官品評平台 v1.1*
+*文件版本：2026-10-08　｜　感官品評平台 v1.2*

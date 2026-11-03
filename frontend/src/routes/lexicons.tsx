@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { authenticatedRoute } from "./_authenticated";
 import {
+  attributeImportTemplate,
   attributesApi,
   lexiconsApi,
+  type AttributeImportResult,
   type AttributePublic,
   type LexiconCreate,
   type LexiconPublic,
@@ -302,6 +304,89 @@ function LexiconDetailPanel({ lexicon }: { lexicon: LexiconPublic }) {
           </div>
         )}
       </div>
+
+      <ImportAttributesPanel lexiconId={lexicon.id} />
+    </div>
+  );
+}
+
+function ImportAttributesPanel({ lexiconId }: { lexiconId: string }) {
+  const qc = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [result, setResult] = useState<AttributeImportResult | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+
+  const importMutation = useMutation({
+    mutationFn: () => lexiconsApi.importAttributes(lexiconId, file!),
+    onSuccess: (res) => {
+      setResult(res);
+      setFile(null);
+      qc.invalidateQueries({ queryKey: ["lexicon", lexiconId] });
+      qc.invalidateQueries({ queryKey: ["lexicons"] });
+      qc.invalidateQueries({ queryKey: ["attributes"] });
+    },
+  });
+
+  return (
+    <div style={{ marginTop: "0.75rem", borderTop: "1px solid #e5e7eb", paddingTop: "0.75rem" }}>
+      <p style={{ ...s.muted, fontWeight: 600, marginBottom: 6 }}>{bi("import_from_excel")}</p>
+      <p style={{ ...s.muted, marginBottom: 6 }}>
+        {bi("import_excel_help")}
+        {" "}
+        <button onClick={() => attributeImportTemplate.download()} style={{ ...s.btnGhost, padding: "0.1rem 0.4rem", fontSize: "0.75rem" }}>
+          {bi("download_template")}
+        </button>
+      </p>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <input
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }}
+          style={{ fontSize: "0.8rem" }}
+        />
+        <button
+          onClick={() => importMutation.mutate()}
+          disabled={!file || importMutation.isPending}
+          style={{ ...s.btnPrimary, opacity: !file || importMutation.isPending ? 0.5 : 1 }}
+        >
+          {importMutation.isPending ? bi("submitting") : bi("import")}
+        </button>
+      </div>
+      {importMutation.isError && (
+        <p style={{ color: mac.color.red, fontSize: "0.8rem", marginTop: 6 }}>
+          {(importMutation.error as Error).message}
+        </p>
+      )}
+      {result && (
+        <div style={{ marginTop: 8, fontSize: "0.8rem" }}>
+          <span style={{ ...s.badge, ...s.publishedBadge, marginRight: 6 }}>
+            {result.imported_rows} / {result.total_rows} {bi("imported")}
+          </span>
+          {result.failed_rows > 0 && (
+            <button onClick={() => setShowErrors((v) => !v)} style={{ ...s.btnGhost, padding: "0.1rem 0.4rem", fontSize: "0.75rem" }}>
+              {result.failed_rows} {bi("failed")} {showErrors ? "▲" : "▼"}
+            </button>
+          )}
+          {showErrors && (
+            <table style={{ width: "100%", borderCollapse: "collapse" as const, fontSize: "0.78rem", marginTop: 6 }}>
+              <thead><tr>
+                {["Row", "Field", "Message"].map((h) => (
+                  <th key={h} style={{ padding: "3px 6px", background: mac.color.controlFill, textAlign: "left" as const, borderBottom: `1px solid ${mac.color.hairline}` }}>{h}</th>
+                ))}
+              </tr></thead>
+              <tbody>
+                {result.errors.map((e, i) => (
+                  <tr key={i}>
+                    <td style={{ padding: "3px 6px" }}>{e.row}</td>
+                    <td style={{ padding: "3px 6px" }}>{e.field ?? "—"}</td>
+                    <td style={{ padding: "3px 6px", color: mac.color.red }}>{e.message}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </div>
   );
 }

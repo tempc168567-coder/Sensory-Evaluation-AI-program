@@ -1,4 +1,4 @@
-import { apiFetch } from "./client";
+import { apiDownload, apiFetch, apiUpload } from "./client";
 
 export interface LexiconPublic {
   id: string;
@@ -53,6 +53,19 @@ export interface AttributePatch {
   modality?: string;
 }
 
+export interface ImportRowError {
+  row: number;
+  field: string | null;
+  message: string;
+}
+
+export interface AttributeImportResult {
+  total_rows: number;
+  imported_rows: number;
+  failed_rows: number;
+  errors: ImportRowError[];
+}
+
 export const lexiconsApi = {
   list: (params?: { domain?: string; q?: string }) => {
     const qs = new URLSearchParams();
@@ -73,6 +86,15 @@ export const lexiconsApi = {
     apiFetch<void>(`/lexicons/${lexiconId}/attributes/${attributeId}`, { method: "POST" }),
   removeAttribute: (lexiconId: string, attributeId: string) =>
     apiFetch<void>(`/lexicons/${lexiconId}/attributes/${attributeId}`, { method: "DELETE" }),
+  importAttributes: (lexiconId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiUpload<AttributeImportResult>(`/lexicons/${lexiconId}/attributes/import`, form);
+  },
+};
+
+export const attributeImportTemplate = {
+  download: () => apiDownload("/attributes/import-template", "attribute_import_template.xlsx"),
 };
 
 export const attributesApi = {

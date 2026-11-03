@@ -63,3 +63,18 @@ class LexiconPatch(BaseModel):
 class MembershipAdd(BaseModel):
     lexicon_id: UUID
     display_order: int = 0
+
+
+# ── Attribute import (Excel) ────────────────────────────────────────────────────
+
+class ImportRowError(BaseModel):
+    row: int
+    field: str | None = None
+    message: str
+
+
+class AttributeImportResult(BaseModel):
+    total_rows: int
+    imported_rows: int
+    failed_rows: int
+    errors: list[ImportRowError] = []
