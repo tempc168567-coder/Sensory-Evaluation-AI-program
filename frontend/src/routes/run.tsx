@@ -9,7 +9,7 @@ import {
   type RunnerQuestion,
   type SessionStartResponse,
 } from "../api/runner";
-import { bi } from "../lib/i18n";
+import { zh } from "../lib/i18n";
 import { mac } from "../styles/macos";
 
 // ── Route ─────────────────────────────────────────────────────────────────────
@@ -50,7 +50,7 @@ function RunnerPage() {
   if (!token) {
     return (
       <Shell>
-        <ErrorCard message={bi("runner_no_token")} />
+        <ErrorCard message={zh("runner_no_token")} />
       </Shell>
     );
   }
@@ -72,7 +72,7 @@ function RunnerPage() {
       });
       setPhase("question");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to start session.");
+      setError(err instanceof Error ? err.message : "無法開始測評，請稍後再試。");
     } finally {
       setLoading(false);
     }
@@ -96,7 +96,7 @@ function RunnerPage() {
       await completeSession(session.sessionId, session.sessionToken);
       setPhase("complete");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to submit. Please try again.");
+      setError(err instanceof Error ? err.message : "送出失敗，請再試一次。");
       setLoading(false);
     }
   }
@@ -107,12 +107,12 @@ function RunnerPage() {
     return (
       <Shell>
         <div style={s.card}>
-          <div style={s.logo}>{bi("app_name")}</div>
-          <h1 style={s.title}>{bi("runner_welcome")}</h1>
-          <p style={s.subtitle}>{bi("runner_enter_id")}</p>
+          <div style={s.logo}>{zh("app_name")}</div>
+          <h1 style={s.title}>{zh("runner_welcome")}</h1>
+          <p style={s.subtitle}>{zh("runner_enter_id")}</p>
           <form onSubmit={handleStart} style={s.form}>
             <label style={s.label}>
-              {bi("panelist_id")}
+              {zh("panelist_id")}
               <input
                 value={evaluatorId}
                 onChange={(e) => setEvaluatorId(e.target.value)}
@@ -124,7 +124,7 @@ function RunnerPage() {
             </label>
             {error && <p style={s.error}>{error}</p>}
             <button type="submit" disabled={loading} style={s.btnPrimary}>
-              {loading ? bi("runner_starting") : bi("runner_start_eval")}
+              {loading ? zh("runner_starting") : zh("runner_start_eval")}
             </button>
           </form>
         </div>
@@ -139,12 +139,12 @@ function RunnerPage() {
     return (
       <Shell>
         <div style={s.card}>
-          <p style={s.stepLabel}>{bi("runner_triangle_test")}</p>
+          <p style={s.stepLabel}>{zh("runner_triangle_test")}</p>
           <h2 style={s.questionPrompt}>
-            {question?.prompt ?? bi("runner_instruction")}
+            {question?.prompt ?? zh("runner_instruction")}
           </h2>
           <p style={s.instruction}>
-            {bi("runner_instruction")}
+            {zh("runner_instruction")}
           </p>
 
           <div style={s.cupRow}>
@@ -160,7 +160,7 @@ function RunnerPage() {
                     ...(isSelected ? s.cupSelected : s.cupIdle),
                   }}
                 >
-                  <span style={s.cupLabel}>{bi("runner_sample")}</span>
+                  <span style={s.cupLabel}>{zh("runner_sample")}</span>
                   <span style={s.cupCode}>{srv.blind_code}</span>
                 </button>
               );
@@ -170,14 +170,14 @@ function RunnerPage() {
           {selected && (
             <div style={s.confirmRow}>
               <p style={s.confirmText}>
-                {bi("runner_you_selected").replace("{code}", selected.blind_code)}
+                {zh("runner_you_selected").replace("{code}", selected.blind_code)}
               </p>
               <button
                 onClick={handleConfirm}
                 disabled={loading}
                 style={s.btnConfirm}
               >
-                {phase === "submitted" || loading ? bi("runner_submitting") : bi("runner_confirm")}
+                {phase === "submitted" || loading ? zh("runner_submitting") : zh("runner_confirm")}
               </button>
             </div>
           )}
@@ -193,9 +193,9 @@ function RunnerPage() {
       <Shell>
         <div style={s.card}>
           <div style={s.checkmark}>✓</div>
-          <h1 style={s.title}>{bi("runner_thank_you")}</h1>
+          <h1 style={s.title}>{zh("runner_thank_you")}</h1>
           <p style={s.subtitle}>
-            {bi("runner_response_recorded")}
+            {zh("runner_response_recorded")}
           </p>
         </div>
       </Shell>
@@ -218,7 +218,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function ErrorCard({ message }: { message: string }) {
   return (
     <div style={s.card}>
-      <h2 style={{ color: mac.color.red, marginBottom: "0.5rem" }}>{bi("runner_error")}</h2>
+      <h2 style={{ color: mac.color.red, marginBottom: "0.5rem" }}>{zh("runner_error")}</h2>
       <p style={{ color: mac.color.secondaryLabel }}>{message}</p>
     </div>
   );

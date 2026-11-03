@@ -2936,6 +2936,7 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
   const [exportId, setExportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
   const [fmt, setFmt] = useState<"pdf" | "pptx">("pdf");
 
   const { data: exportJob } = useQuery<ExportPublic>({
@@ -2965,6 +2966,19 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
     }
   }
 
+  async function handleDownload() {
+    if (!exportJob?.id) return;
+    setDownloading(true);
+    setSubmitError(null);
+    try {
+      await exportsApi.download(exportJob.id, `report_${analysisId.slice(0, 8)}.${fmt}`);
+    } catch (e: unknown) {
+      setSubmitError(e instanceof Error ? e.message : bi("export_failed"));
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   const isRunning = exportJob?.status === "queued" || exportJob?.status === "running";
   const isDone = exportJob?.status === "completed";
   const isFailed = exportJob?.status === "failed";
@@ -2985,13 +2999,13 @@ function AnalysisPdfButton({ analysisId }: { analysisId: string }) {
       )}
       {isRunning && <span style={{ ...s.muted, fontSize: "0.75rem" }}>{bi("generating_pdf")}</span>}
       {isDone && exportJob?.id && (
-        <a
-          href={`/api/v1/exports/${exportJob.id}/download`}
-          download={`report_${analysisId.slice(0, 8)}.${fmt}`}
-          style={{ ...s.btnGhost, textDecoration: "none", fontSize: "0.78rem", padding: "0.25rem 0.6rem", color: "#2563eb" }}
+        <button
+          onClick={handleDownload}
+          disabled={downloading}
+          style={{ ...s.btnGhost, fontSize: "0.78rem", padding: "0.25rem 0.6rem", color: "#2563eb" }}
         >
-          {bi("download_pdf")} ↓
-        </a>
+          {downloading ? bi("queuing") : `${bi("download_pdf")} ↓`}
+        </button>
       )}
       {isFailed && (
         <>
@@ -3008,6 +3022,7 @@ function StudyReportButton({ versionId }: { versionId: string }) {
   const [exportId, setExportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
   const [fmt, setFmt] = useState<"pdf" | "docx" | "xlsx">("pdf");
 
   const { data: exportJob } = useQuery<ExportPublic>({
@@ -3037,6 +3052,19 @@ function StudyReportButton({ versionId }: { versionId: string }) {
     }
   }
 
+  async function handleDownload() {
+    if (!exportJob?.id) return;
+    setDownloading(true);
+    setSubmitError(null);
+    try {
+      await exportsApi.download(exportJob.id, `study_report_${versionId.slice(0, 8)}.${fmt}`);
+    } catch (e: unknown) {
+      setSubmitError(e instanceof Error ? e.message : bi("export_failed"));
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   const isRunning = exportJob?.status === "queued" || exportJob?.status === "running";
   const isDone = exportJob?.status === "completed";
   const isFailed = exportJob?.status === "failed";
@@ -3058,13 +3086,13 @@ function StudyReportButton({ versionId }: { versionId: string }) {
       )}
       {isRunning && <span style={{ ...s.muted, fontSize: "0.8rem" }}>{bi("generating_report")}</span>}
       {isDone && exportJob?.id && (
-        <a
-          href={`/api/v1/exports/${exportJob.id}/download`}
-          download={`study_report_${versionId.slice(0, 8)}.${fmt}`}
-          style={{ ...s.btnPrimary, textDecoration: "none", fontSize: "0.8rem" }}
+        <button
+          onClick={handleDownload}
+          disabled={downloading}
+          style={{ ...s.btnPrimary, fontSize: "0.8rem" }}
         >
-          {bi("download_study_report")} ↓
-        </a>
+          {downloading ? bi("queuing") : `${bi("download_study_report")} ↓`}
+        </button>
       )}
       {isFailed && (
         <>
@@ -5044,12 +5072,27 @@ function ExportSection({ studyId, version }: { studyId: string; version: StudyVe
 }
 
 function ExportRow({ exp }: { exp: ExportPublic }) {
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
   const statusColor: Record<string, React.CSSProperties> = {
     queued:    { background: "#f3f4f6", color: "#6b7280" },
     running:   { background: "#dbeafe", color: "#1d4ed8" },
     completed: { background: "#d1fae5", color: "#065f46" },
     failed:    { background: "#fee2e2", color: "#991b1b" },
   };
+
+  async function handleDownload() {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      await exportsApi.download(exp.id, `export_${exp.id}.${exp.export_type}`);
+    } catch (e: unknown) {
+      setDownloadError(e instanceof Error ? e.message : bi("export_failed"));
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0.5rem 0", borderBottom: "1px solid #f3f4f6" }}>
@@ -5063,13 +5106,16 @@ function ExportRow({ exp }: { exp: ExportPublic }) {
         {new Date(exp.created_at).toLocaleString()}
       </span>
       {exp.status === "completed" && exp.download_url && (
-        <a
-          href={exp.download_url}
-          download={`export_${exp.id}.${exp.export_type}`}
-          style={{ ...s.btnGhost, textDecoration: "none", fontSize: "0.8rem", padding: "0.3rem 0.75rem" }}
+        <button
+          onClick={handleDownload}
+          disabled={downloading}
+          style={{ ...s.btnGhost, fontSize: "0.8rem", padding: "0.3rem 0.75rem" }}
         >
-          {bi("download")} ↓
-        </a>
+          {downloading ? bi("queuing") : `${bi("download")} ↓`}
+        </button>
+      )}
+      {downloadError && (
+        <span style={{ ...s.error, fontSize: "0.75rem" }}>{downloadError}</span>
       )}
       {exp.status === "failed" && exp.error_detail && (
         <span style={{ ...s.error, fontSize: "0.75rem", maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }}>

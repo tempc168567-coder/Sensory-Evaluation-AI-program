@@ -41,6 +41,12 @@
   "failed_load": "無法載入資料",
   "new_study": "新建研究",
   "compare_studies": "比較研究",
+  "clone_study_title": "複製研究",
+  "delete_study_title": "刪除研究",
+  "dashboard_eyebrow": "戰情室",
+  "compare_select_studies": "選擇研究",
+  "compare_metric": "指標",
+  "compare_question_code": "問題代碼（選填）",
   "code": "代碼",
   "title": "標題",
   "method": "方法",
@@ -429,5 +435,11 @@
   "send_invitations_failed": "傳送邀請失敗。",
   "export_failed": "啟動匯出失敗。",
   "version_not_found": "找不到版本。",
-  "select_deployment": "選擇部署…"
+  "select_deployment": "選擇部署…",
+  "import_from_excel": "從 Excel 匯入",
+  "import_excel_help": "上傳含有 'term' 欄位的 .xlsx 檔（可選填 modality、definition、多語翻譯、anchor 欄位）。",
+  "download_template": "下載範本",
+  "import": "匯入",
+  "imported": "已匯入",
+  "failed": "失敗"
 }

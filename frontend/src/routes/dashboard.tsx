@@ -42,7 +42,7 @@ function DashboardPage() {
 
   return (
     <AppShell active="dashboard" title={bi("nav_dashboard")}>
-      <p style={s.eyebrow}>戰情室 · Command Center</p>
+      <p style={s.eyebrow}>{bi("dashboard_eyebrow")}</p>
 
       {isLoading && <p style={s.muted}>{bi("loading")}</p>}
       {isError && <p style={s.error}>{bi("failed_load")}.</p>}

@@ -5,7 +5,7 @@
  * content as `children`; everything else (nav, chrome) lives here so it
  * stays consistent as more pages adopt it.
  */
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "../auth/context";
 import { bi } from "../lib/i18n";
@@ -22,6 +22,24 @@ const NAV_ITEMS: { key: NavKey; to: string; labelKey: Parameters<typeof bi>[0]; 
   { key: "templates", to: "/report-templates", labelKey: "nav_templates", icon: IconDoc },
 ];
 
+// Below this viewport width the sidebar collapses to icons-only; the
+// hamburger button in the title bar temporarily expands it as an overlay.
+const COMPACT_BREAKPOINT = 1024;
+
+function useIsCompact() {
+  const [isCompact, setIsCompact] = useState(
+    () => typeof window !== "undefined" && window.innerWidth <= COMPACT_BREAKPOINT,
+  );
+  useEffect(() => {
+    function onResize() {
+      setIsCompact(window.innerWidth <= COMPACT_BREAKPOINT);
+    }
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return isCompact;
+}
+
 export function AppShell({
   active,
   title,
@@ -32,6 +50,13 @@ export function AppShell({
   children: ReactNode;
 }) {
   const { user, logout } = useAuth();
+  const isCompact = useIsCompact();
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!isCompact) setExpanded(false);
+  }, [isCompact]);
+
+  const sidebarWide = !isCompact || expanded;
   const initials = user?.email?.charAt(0).toUpperCase() ?? "U";
   const items = user?.role === "admin"
     ? [...NAV_ITEMS, { key: "admin" as const, to: "/admin", labelKey: "nav_admin" as const, icon: IconGear }]
@@ -48,13 +73,34 @@ export function AppShell({
             <span style={{ ...shellStyle.dot, background: mac.color.trafficGreen }} />
           </div>
           <span style={shellStyle.titleText}>{title}</span>
-          <div style={{ width: 54 }} />
+          {isCompact ? (
+            <button
+              onClick={() => setExpanded((x) => !x)}
+              aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+              style={shellStyle.menuBtn}
+            >
+              ☰
+            </button>
+          ) : (
+            <div style={{ width: 54 }} />
+          )}
         </div>
 
         <div style={shellStyle.body}>
+          {/* Backdrop behind the overlaid sidebar, dismisses it on click */}
+          {isCompact && expanded && (
+            <div style={shellStyle.backdrop} onClick={() => setExpanded(false)} />
+          )}
+
           {/* Sidebar */}
-          <aside style={shellStyle.sidebar}>
-            <div style={shellStyle.appName}>SensoryLab</div>
+          <aside
+            style={{
+              ...shellStyle.sidebar,
+              width: sidebarWide ? 220 : 60,
+              ...(isCompact && expanded ? shellStyle.sidebarOverlay : null),
+            }}
+          >
+            <div style={shellStyle.appName}>{sidebarWide ? "SensoryLab" : "SL"}</div>
             <nav style={shellStyle.navList}>
               {items.map((item) => {
                 const isActive = item.key === active;
@@ -63,31 +109,39 @@ export function AppShell({
                   <Link
                     key={item.key}
                     to={item.to}
+                    onClick={() => setExpanded(false)}
+                    title={!sidebarWide ? bi(item.labelKey) : undefined}
                     style={{
                       ...shellStyle.navItem,
+                      ...(sidebarWide ? null : shellStyle.navItemCompact),
                       ...(isActive ? shellStyle.navItemActive : null),
                     }}
                   >
                     <Icon size={16} style={{ flexShrink: 0, color: isActive ? mac.color.accent : mac.color.secondaryLabel }} />
-                    <span>{bi(item.labelKey)}</span>
+                    {sidebarWide && <span>{bi(item.labelKey)}</span>}
                   </Link>
                 );
               })}
             </nav>
 
             <div style={shellStyle.sidebarFooter}>
-              <div style={shellStyle.accountRow}>
+              <div
+                style={{ ...shellStyle.accountRow, ...(sidebarWide ? null : shellStyle.accountRowCompact) }}
+                onClick={isCompact && !expanded ? () => setExpanded(true) : undefined}
+              >
                 <div style={shellStyle.avatar}>{initials}</div>
-                <span style={shellStyle.accountEmail}>{user?.email ?? ""}</span>
+                {sidebarWide && <span style={shellStyle.accountEmail}>{user?.email ?? ""}</span>}
               </div>
-              <button onClick={logout} style={shellStyle.signOutBtn}>
-                {bi("sign_out")}
-              </button>
+              {sidebarWide && (
+                <button onClick={logout} style={shellStyle.signOutBtn}>
+                  {bi("sign_out")}
+                </button>
+              )}
             </div>
           </aside>
 
           {/* Content */}
-          <main id="main-content" style={shellStyle.content}>
+          <main id="main-content" style={{ ...shellStyle.content, ...(isCompact ? shellStyle.contentCompact : null) }}>
             {children}
           </main>
         </div>
@@ -136,10 +190,28 @@ const shellStyle = {
     color: mac.color.secondaryLabel,
   },
 
-  body: { flex: 1, display: "flex", minHeight: 0 },
+  menuBtn: {
+    background: "transparent",
+    border: "none",
+    cursor: "pointer",
+    fontSize: 15,
+    lineHeight: 1,
+    color: mac.color.secondaryLabel,
+    padding: "2px 6px",
+    borderRadius: mac.radius.control,
+    width: 54,
+  },
+
+  body: { flex: 1, display: "flex", minHeight: 0, position: "relative" as const },
+
+  backdrop: {
+    position: "absolute" as const,
+    inset: 0,
+    background: "rgba(0,0,0,0.25)",
+    zIndex: 15,
+  },
 
   sidebar: {
-    width: 220,
     flexShrink: 0,
     background: mac.color.sidebarBg,
     ...mac.blur,
@@ -147,6 +219,16 @@ const shellStyle = {
     display: "flex",
     flexDirection: "column" as const,
     padding: "14px 10px",
+    transition: "width 0.15s ease",
+    overflow: "hidden",
+  },
+  sidebarOverlay: {
+    position: "absolute" as const,
+    left: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 20,
+    boxShadow: mac.shadow.popover,
   },
   appName: {
     fontSize: 13,
@@ -173,6 +255,7 @@ const shellStyle = {
     color: mac.color.accent,
     fontWeight: 600,
   },
+  navItemCompact: { justifyContent: "center" },
 
   sidebarFooter: {
     marginTop: "auto",
@@ -183,6 +266,7 @@ const shellStyle = {
     gap: 8,
   },
   accountRow: { display: "flex", alignItems: "center", gap: 8, padding: "0 10px" },
+  accountRowCompact: { justifyContent: "center", padding: 0, cursor: "pointer" },
   avatar: {
     width: 26, height: 26, borderRadius: "50%",
     background: mac.color.accent, color: "#fff",
@@ -209,5 +293,8 @@ const shellStyle = {
     flex: 1,
     overflowY: "auto" as const,
     padding: "28px 36px 48px",
+  },
+  contentCompact: {
+    padding: "18px 16px 32px",
   },
 };

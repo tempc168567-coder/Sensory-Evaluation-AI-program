@@ -41,6 +41,12 @@
   "failed_load": "Failed to load data",
   "new_study": "New Study",
   "compare_studies": "Compare Studies",
+  "clone_study_title": "Clone Study",
+  "delete_study_title": "Delete Study",
+  "dashboard_eyebrow": "Command Center",
+  "compare_select_studies": "Select Studies",
+  "compare_metric": "Metric",
+  "compare_question_code": "Question Code, optional",
   "code": "Code",
   "title": "Title",
   "method": "Method",
@@ -429,5 +435,11 @@
   "send_invitations_failed": "Failed to send invitations.",
   "export_failed": "Failed to start export.",
   "version_not_found": "Version not found.",
-  "select_deployment": "Select deployment…"
+  "select_deployment": "Select deployment…",
+  "import_from_excel": "Import from Excel",
+  "import_excel_help": "Upload an .xlsx file with a 'term' column (plus optional modality, definition, translations, anchors).",
+  "download_template": "Download template",
+  "import": "Import",
+  "imported": "imported",
+  "failed": "failed"
 }

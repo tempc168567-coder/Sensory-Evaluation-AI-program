@@ -1,4 +1,4 @@
-import { apiFetch } from "./client";
+import { apiDownload, apiFetch } from "./client";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -260,6 +260,8 @@ export const exportsApi = {
     apiFetch<ExportPublic>(`/exports`, { method: "POST", body: JSON.stringify(data) }),
   get: (exportId: string) =>
     apiFetch<ExportPublic>(`/exports/${exportId}`),
+  download: (exportId: string, filename: string) =>
+    apiDownload(`/exports/${exportId}/download`, filename),
 };
 
 // ── Panelist import ───────────────────────────────────────────────────────────

@@ -36,6 +36,7 @@ function StudiesPage() {
   const [cloneSource, setCloneSource] = useState<{ id: string; code: string; title: string } | null>(null);
   const [showCompare, setShowCompare] = useState(false);
   const [search, setSearch] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; code: string; title: string } | null>(null);
 
   const { data: studies = [], isLoading, isError } = useQuery({
     queryKey: ["studies"],
@@ -44,7 +45,10 @@ function StudiesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (studyId: string) => studiesApi.delete(studyId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["studies"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["studies"] });
+      setDeleteTarget(null);
+    },
   });
 
   const q = search.toLowerCase();
@@ -110,11 +114,8 @@ function StudiesPage() {
                     key={study.id}
                     study={study}
                     onClone={() => setCloneSource({ id: study.id, code: study.code, title: study.title })}
-                    onDelete={() => {
-                      if (!confirm(`Delete "${study.title}" (${study.code})? This cannot be undone.`)) return;
-                      deleteMutation.mutate(study.id);
-                    }}
-                    isPendingDelete={deleteMutation.isPending}
+                    onDelete={() => setDeleteTarget({ id: study.id, code: study.code, title: study.title })}
+                    isPendingDelete={deleteMutation.isPending && deleteMutation.variables === study.id}
                   />
                 ))}
               </div>
@@ -129,6 +130,14 @@ function StudiesPage() {
       )}
       {showCompare && (
         <CompareStudiesModal studies={studies} onClose={() => setShowCompare(false)} />
+      )}
+      {deleteTarget && (
+        <ConfirmDeleteModal
+          target={deleteTarget}
+          isPending={deleteMutation.isPending}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => deleteMutation.mutate(deleteTarget.id)}
+        />
       )}
     </AppShell>
   );
@@ -439,7 +448,7 @@ function CloneStudyModal({ source, onClose }: { source: { id: string; code: stri
       <div style={s.modal} onClick={(e) => e.stopPropagation()}>
         <div style={s.modalAccent} />
         <div style={s.modalInner}>
-          <h2 style={s.modalTitle}>{bi("clone")} Study</h2>
+          <h2 style={s.modalTitle}>{bi("clone_study_title")}</h2>
           <p style={{ ...s.hint, marginBottom: "1rem", fontSize: "0.85rem" }}>
             Copies questions, options, and samples from <strong>{source.code}</strong> into a new draft study.
           </p>
@@ -462,6 +471,38 @@ function CloneStudyModal({ source, onClose }: { source: { id: string; code: stri
               </button>
             </div>
           </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Confirm Delete Modal ──────────────────────────────────────────────────────
+
+function ConfirmDeleteModal({
+  target, isPending, onClose, onConfirm,
+}: {
+  target: { id: string; code: string; title: string };
+  isPending: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div style={s.overlay} role="dialog" aria-modal="true" aria-label="Confirm delete" onClick={onClose}>
+      <div style={s.modal} onClick={(e) => e.stopPropagation()}>
+        <div style={{ ...s.modalAccent, background: mac.color.red }} />
+        <div style={s.modalInner}>
+          <h2 style={s.modalTitle}>{bi("delete_study_title")}</h2>
+          <p style={{ ...s.hint, fontSize: "0.9rem", color: mac.color.label, margin: "0 0 1.25rem" }}>
+            Delete <strong>{target.title}</strong> (<code style={{ fontFamily: mac.font.mono }}>{target.code}</code>)?
+            This cannot be undone.
+          </p>
+          <div style={s.modalActions}>
+            <button type="button" onClick={onClose} style={s.btnGhost}>{bi("cancel")}</button>
+            <button type="button" onClick={onConfirm} disabled={isPending} style={s.btnDanger}>
+              {isPending ? bi("submitting") : bi("delete")}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -502,11 +543,11 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
 
   const cm: Record<string, React.CSSProperties> = {
     overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", display: "flex", alignItems: "flex-start", justifyContent: "center", zIndex: 50, overflowY: "auto", padding: "40px 12px" },
-    box: { background: "#fff", borderRadius: 14, padding: 28, width: 700, maxWidth: "98vw", boxShadow: "0 8px 40px rgba(0,0,0,.18)" },
-    chip: { display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 20, border: "1.5px solid #dbdbdb", cursor: "pointer", fontSize: 12, marginRight: 6, marginBottom: 6 },
-    chipActive: { borderColor: "#bc1888", background: "#fdf2f8", color: "#9d174d" },
-    th: { padding: "5px 8px", fontSize: 11, fontWeight: 700, background: "#f9fafb", borderBottom: "1px solid #e5e7eb", textAlign: "left" as const },
-    td: { padding: "4px 8px", fontSize: 11, borderBottom: "1px solid #f3f4f6" },
+    box: { background: mac.color.windowBg, borderRadius: mac.radius.window, padding: 28, width: 700, maxWidth: "98vw", boxShadow: mac.shadow.popover },
+    chip: { display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 20, border: `1.5px solid ${mac.color.controlBorder}`, cursor: "pointer", fontSize: 12, marginRight: 6, marginBottom: 6 },
+    chipActive: { borderColor: mac.color.accent, background: mac.color.accentSoft, color: mac.color.accent },
+    th: { padding: "5px 8px", fontSize: 11, fontWeight: 700, background: mac.color.controlFill, borderBottom: `1px solid ${mac.color.hairline}`, textAlign: "left" as const },
+    td: { padding: "4px 8px", fontSize: 11, borderBottom: `1px solid ${mac.color.hairline}` },
     bar: { height: 14, borderRadius: 3, display: "inline-block", verticalAlign: "middle" },
   };
 
@@ -516,9 +557,9 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
   return (
     <div style={cm.overlay} role="dialog" aria-modal="true" aria-label="Compare Studies">
       <div style={cm.box}>
-        <h3 style={{ margin: "0 0 16px", fontSize: 17, fontWeight: 700, color: "#262626" }}>{bi("compare_studies")}</h3>
+        <h3 style={{ margin: "0 0 16px", fontSize: 17, fontWeight: 700, color: mac.color.label }}>{bi("compare_studies")}</h3>
 
-        <p style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", textTransform: "uppercase" as const, letterSpacing: ".05em", marginBottom: 6 }}>選擇研究 (Select Studies) (2–5)</p>
+        <p style={{ fontSize: 11, fontWeight: 700, color: mac.color.secondaryLabel, textTransform: "uppercase" as const, letterSpacing: ".05em", marginBottom: 6 }}>{bi("compare_select_studies")} (2–5)</p>
         <div style={{ marginBottom: 14 }}>
           {studies.map((st) => {
             const active = selected.has(st.id);
@@ -533,20 +574,20 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
 
         <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
           <div style={{ flex: 2 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", display: "block", marginBottom: 4 }}>指標 (Metric)</label>
+            <label style={{ fontSize: 11, fontWeight: 700, color: mac.color.secondaryLabel, display: "block", marginBottom: 4 }}>{bi("compare_metric")}</label>
             <select value={metric} onChange={(e) => { setMetric(e.target.value as typeof metric); setResult(null); }}
-              style={{ width: "100%", padding: "6px 8px", borderRadius: 8, border: "1px solid #dbdbdb", fontSize: 13 }}>
+              style={{ width: "100%", padding: "6px 8px", borderRadius: mac.radius.control, border: `1px solid ${mac.color.controlBorder}`, fontSize: 13 }}>
               {METRICS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </div>
           <div style={{ flex: 1 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", display: "block", marginBottom: 4 }}>問題代碼（選填）(Question Code, optional)</label>
+            <label style={{ fontSize: 11, fontWeight: 700, color: mac.color.secondaryLabel, display: "block", marginBottom: 4 }}>{bi("compare_question_code")}</label>
             <input value={qCode} onChange={(e) => setQCode(e.target.value)} placeholder="e.g. OVERALL"
-              style={{ width: "100%", padding: "6px 8px", borderRadius: 8, border: "1px solid #dbdbdb", fontSize: 13 }} />
+              style={{ width: "100%", padding: "6px 8px", borderRadius: mac.radius.control, border: `1px solid ${mac.color.controlBorder}`, fontSize: 13 }} />
           </div>
         </div>
 
-        {err && <p style={{ color: "#dc2626", fontSize: 12, marginBottom: 8 }} role="alert">{err}</p>}
+        {err && <p style={{ color: mac.color.red, fontSize: 12, marginBottom: 8 }} role="alert">{err}</p>}
 
         <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
           <button disabled={selected.size < 2 || loading} onClick={handleCompare}
@@ -554,7 +595,7 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
             {loading ? bi("submitting") : bi("compare")}
           </button>
           <button onClick={onClose}
-            style={{ background: "transparent", border: "1px solid #dbdbdb", borderRadius: 8, padding: "8px 14px", cursor: "pointer" }}>
+            style={{ background: "transparent", border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control, padding: "8px 14px", cursor: "pointer" }}>
             {bi("close")}
           </button>
         </div>
@@ -562,7 +603,7 @@ function CompareStudiesModal({ studies, onClose }: { studies: Study[]; onClose: 
         {result && (
           <>
             <div style={{ marginBottom: 8 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#8e8e8e", textTransform: "uppercase" as const, letterSpacing: ".04em" }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: mac.color.secondaryLabel, textTransform: "uppercase" as const, letterSpacing: ".04em" }}>
                 {METRICS.find((m) => m.value === result.metric)?.label}
                 {result.question_code ? ` · ${result.question_code}` : ""}
               </span>
@@ -652,6 +693,12 @@ const s = {
     background: "transparent", color: mac.color.label,
     border: `1px solid ${mac.color.controlBorder}`, borderRadius: mac.radius.control,
     fontSize: "0.875rem", cursor: "pointer", fontWeight: 500,
+  },
+  btnDanger: {
+    padding: "0.42rem 1rem",
+    background: mac.color.red, color: "#fff",
+    border: "none", borderRadius: mac.radius.control,
+    fontSize: "0.875rem", fontWeight: 600, cursor: "pointer",
   },
 
   grid: {
