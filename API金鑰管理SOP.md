@@ -4,7 +4,6 @@
 
 `D:\Claude_Agent\AI_Agent\API金鑰管理SOP.md`
 
-（根目錄 `D:\Claude_Agent\API金鑰管理SOP.md` 為正本的同步複本，內容相同。）
 
 目前正本版次：v1.1（2026-11-30 修訂）。本檔案不會隨正本更新，只作為提醒連結——若 CLAUDE.md 或其他文件引用了本機這份檔案，請改指向上方路徑。
 
